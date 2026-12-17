@@ -38,4 +38,4 @@ npm test
 ## 公開
 
 ビルドは不要です。GitHub Pages なら、リポジトリの Settings → Pages で公開するブランチと `/ (root)` を選びます。
-記録は各自のブラウザの `localStorage` にだけ保存されます。数字のフォントは Fontshare から読み込みます。
+記録は各自のブラウザの `localStorage` にだけ保存されます。数字のフォントは Google Fonts から読み込みます。

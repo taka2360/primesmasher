@@ -36,7 +36,10 @@ function h(tag, props = {}, ...children) {
 }
 
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒`;
-const limitLabel = (limit) => (limit ? `${limit}秒` : 'なし');
+const withUnit = (value, unit) => [String(value), h('small', {}, unit)];
+const digitsLabel = (d) => withUnit(d, '桁');
+const limitLabel = (limit) => (limit ? withUnit(limit, '秒') : h('small', {}, 'なし'));
+const timeLabel = (ms) => withUnit((ms / 1000).toFixed(1), '秒');
 
 /* ---------- 画面の切り替え ---------- */
 
@@ -78,10 +81,10 @@ function renderSetup() {
   const locked = (d) => !isUnlocked(state, d, debugUnlock);
   if (locked(state.settings.digits)) state.settings.digits = 4;
   if (locked(state.settings.drillDigits)) state.settings.drillDigits = 4;
-  renderChoices('train-digits', 'digits', DIGITS, (d) => `${d}桁`, locked);
+  renderChoices('train-digits', 'digits', DIGITS, digitsLabel, locked);
   renderChoices('train-limit', 'limit', LIMITS, limitLabel);
   renderChoices('drill-prime', 'drillPrime', DRILL_PRIMES, String);
-  renderChoices('drill-digits', 'drillDigits', [3, 4, 5], (d) => `${d}桁`, locked);
+  renderChoices('drill-digits', 'drillDigits', [3, 4, 5], digitsLabel, locked);
   renderChoices('drill-limit', 'drillLimit', LIMITS, limitLabel);
   $('lock-hint').hidden = !locked(5);
 }
@@ -144,12 +147,17 @@ function setPhase(phase) {
 
 function updateCount() {
   $('play-count').textContent = `${session.index + 1} / ${session.questions.length}`;
-  $('timer').toggleAttribute('data-off', !session.limit);
-  $('timer-fill').style.transform = 'scaleX(1)';
+  $('stage').toggleAttribute('data-off', !session.limit);
+  setLevel(1);
+}
+
+/** 残り時間(1〜0)を、数字の背面の水位として表示する。 */
+function setLevel(left) {
+  $('fill').style.clipPath = `inset(${(1 - Math.max(0, left)) * 100}% 0 0 0)`;
 }
 
 function showWord(text) {
-  $('number').dataset.word = '';
+  $('stage').dataset.word = '';
   $('number').textContent = text;
 }
 
@@ -159,8 +167,9 @@ function ask() {
   setPhase('ready');
   updateCount();
   const { n } = current.questions[current.index];
-  delete $('number').dataset.word;
+  delete $('stage').dataset.word;
   $('number').textContent = n;
+  $('fill').textContent = n;
   window.scrollTo(0, 0);
   $('number').focus({ preventScroll: true });
   if (current.mode !== 'retry') {
@@ -180,7 +189,7 @@ function ask() {
 function tick() {
   if (session?.phase !== 'question') return;
   const left = 1 - (performance.now() - session.startedAt) / (session.limit * 1000);
-  $('timer-fill').style.transform = `scaleX(${Math.max(0, left)})`;
+  setLevel(left);
   session.frame = requestAnimationFrame(tick);
 }
 
@@ -200,7 +209,6 @@ function answer(choice) {
 
   session.feedbackAt = performance.now();
   setPhase('feedback');
-  if (timedOut) $('timer-fill').style.transform = 'scaleX(0)';
   renderFeedback(question, correct, timedOut, ms);
   $('next').textContent = session.index + 1 < session.questions.length ? '次へ' : '結果を見る';
   $('next').focus({ preventScroll: true });
@@ -238,7 +246,7 @@ function pause() {
 
 function factorText(n) {
   const { factors, isPrime } = classify(n);
-  return isPrime ? `${n} は素数` : `${n} = ${factors.join(' × ')}`;
+  return isPrime ? [`${n} `, h('small', {}, 'は素数')] : [`${n} = ${factors.join(' × ')}`];
 }
 
 function verdictText(n) {
@@ -287,9 +295,9 @@ function renderCheck(n, prime) {
   if (check.kind === 'ones') body = [h('div', {}, `一の位が ${check.ones}。`)];
   else if (check.kind === 'eliminate') body = explainEliminate(check);
   else body = explainReduce(check);
-  return h('div', {},
+  return h('div', check.divisible ? { class: 'hit' } : {},
     h('dt', {}, String(prime)),
-    h('dd', {}, body, h('div', { class: check.divisible ? 'conclusion ok' : 'conclusion' },
+    h('dd', {}, body, h('div', { class: 'conclusion' },
       check.divisible ? `${prime}で割れる` : `${prime}で割れない`)));
 }
 
@@ -305,9 +313,8 @@ function renderFeedback({ n }, correct, timedOut, ms) {
   if (correct) label = '○ 正解';
   else if (timedOut) label = '× 時間切れ';
   $('feedback').replaceChildren(
-    h('p', { class: 'verdict' },
-      h('span', { class: correct ? 'ok' : 'ng' }, label),
-      ms === null ? null : h('span', { class: 'time' }, seconds(ms))),
+    h('p', { class: correct ? 'verdict ok' : 'verdict ng' },
+      h('span', {}, label, ms === null ? null : h('span', { class: 'time' }, timeLabel(ms)))),
     h('p', { class: 'factors' }, factorText(n)),
     h('p', {}, verdictText(n)),
     renderChecks(n, primes),
@@ -336,11 +343,11 @@ function showResult() {
   session.misses = misses;
 
   const message = clearMessage(session, correct, outcome);
-  const average = times.length ? seconds(times.reduce((a, b) => a + b, 0) / times.length) : 'なし';
+  const average = times.length ? timeLabel(times.reduce((a, b) => a + b, 0) / times.length) : h('small', {}, 'なし');
   $('result-title').textContent = misses.length ? '結果' : '全問正解';
   $('result-body').replaceChildren(...[
     h('dl', { class: 'summary' },
-      h('div', {}, h('dt', {}, '正解'), h('dd', {}, `${correct} / ${total}`)),
+      h('div', {}, h('dt', {}, '正解'), h('dd', {}, String(correct), h('small', {}, ` / ${total}`))),
       h('div', {}, h('dt', {}, '平均回答時間'), h('dd', {}, average))),
     message && h('p', {}, message),
     misses.length && h('h2', {}, '間違えた数'),

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>3秒で素因数を見抜く練習</title>
   <meta name="description" content="19以下の素因数があるかを3秒以内に判断する、Prime Smash! 向けの非公式練習サイト。">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f6ee">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14181f">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f7d21e'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='17' font-weight='700' text-anchor='middle' fill='%2314181f'%3E19%3C/text%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://api.fontshare.com">
-  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap">
+  <meta name="theme-color" content="#120f0d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff8f3a'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='17' font-weight='700' text-anchor='middle' fill='%23120f0d'%3E19%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -117,11 +117,11 @@
         <div><h1 id="play-title"></h1><span id="play-count"></span></div>
         <button class="btn-text" type="button" id="quit">やめる</button>
       </header>
-      <div class="timer" id="timer" aria-hidden="true"><div id="timer-fill"></div></div>
-      <div class="stage">
+      <div class="stage" id="stage">
         <p class="number" id="number" tabindex="-1"></p>
-        <div id="feedback" aria-live="polite"></div>
+        <div class="fill" id="fill" aria-hidden="true"></div>
       </div>
+      <div id="feedback" aria-live="polite"></div>
       <div class="actions" id="answer-actions">
         <button class="btn btn-answer" type="button" id="answer-no"></button>
         <button class="btn btn-answer" type="button" id="answer-yes"></button>
