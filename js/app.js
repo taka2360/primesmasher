@@ -20,7 +20,7 @@ const LEVEL_TEXT = {
     // 一の位が1か9の素数は、同じ形の計算で見分けられるので最初の一歩に向く。
     name: '上級', range: '23〜97', preset: '一の位が1か9', presetPrimes: ADVANCED_PRIMES.filter((p) => [1, 9].includes(p % 10)),
     title: '23〜97の素因数はある?',
-    note: '2〜19で割れる数は出ません。全部選ぶと、「ない」は必ず素数です。',
+    note: '2〜19で割れる数は出ません。「ない」は必ず素数です。',
     clear: '23〜97を全部選び',
   },
 };
@@ -323,9 +323,7 @@ function primesText(primes) {
 function verdictText(n, primes) {
   const hits = primes.filter((p) => n % p === 0);
   if (hits.length) return `${hits.join(', ')} で割れます。`;
-  return factorize(n).length === 1
-    ? `${primesText(primes)} では割れません。`
-    : `${primesText(primes)} では割れませんが、素数ではありません。`;
+  return `${primesText(primes)} では割れません。`;
 }
 
 const STEP_TEXT = {
@@ -673,7 +671,11 @@ function levelSections(level) {
   return [
     statsSection(title('桁数ごと'), '桁数', digits.map((d) => [book.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, book.digits[d]])),
     statsSection(title('「ある」の問題'), '見抜く素数', primes.map((p) => [String(p), book.yes[p]])),
-    statsSection(title('「ない」の問題'), '種類', [['素数', book.no.prime], ['合成数', book.no.rough]]),
+    statsSection(title('「ない」の問題'), '種類', [
+      ['素数', book.no.prime],
+      // 以前は、選んでいない素数どうしの積も「ない」に出していた
+      ...(book.no.rough.n ? [['合成数(以前の出題)', book.no.rough]] : []),
+    ]),
   ];
 }
 

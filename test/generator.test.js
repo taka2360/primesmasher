@@ -25,7 +25,7 @@ function verify(set, digits, primes) {
     assert.ok(factors.length === 1 || factors.at(-1) <= MAX_FACTOR, `${label}: ${n}`);
     assert.equal(answer, primes.some((p) => n % p === 0), `${label}: ${n}`);
     if (answer) assert.equal(group, primes.find((p) => n % p === 0));
-    else assert.equal(group, factors.length === 1 ? 'prime' : 'rough');
+    else assert.deepEqual([group, factors.length], ['prime', 1], `${label}: ${n}`);
   }
 }
 
@@ -42,7 +42,6 @@ test('基本の8個と全11個で、2〜4桁のセットが常に条件を満た
         verify(set, digits, primes);
         const hard = set.filter((q) => q.answer && q.group >= 7).length;
         assert.equal(hard, digits === 2 ? 3 : 8);
-        if (digits >= 4 && primes === BASIC_PRIMES) assert.ok(set.filter((q) => q.group === 'rough').length >= 2);
         recent = push(recent, set);
       }
     }
@@ -59,6 +58,17 @@ test('素数のあらゆる組み合わせで、出題できるか事前に断�
   }
   assert.equal(canGenerate(2, [19]), false);
   assert.equal(canGenerate(2, [7]), true);
+});
+
+test('11だけを選ぶと、11の倍数と素数だけが出る', () => {
+  for (const digits of [3, 4]) {
+    const rng = seeded(11);
+    for (let i = 0; i < 100; i++) {
+      for (const { n } of generateSet({ digits, primes: [11], rng })) {
+        assert.ok(n % 11 === 0 || factorize(n).length === 1, String(n));
+      }
+    }
+  }
 });
 
 test('選んでいない2, 3, 5の倍数は、両側とも出さない', () => {
@@ -105,7 +115,7 @@ test('差し替え問題は答えが同じで、セット内と重複しない',
   }
 });
 
-test('上級は2〜19の倍数を出さず、全部選ぶと「ない」は素数だけ', () => {
+test('上級は2〜19の倍数を出さず、履歴の数も避ける', () => {
   for (const digits of [4]) {
     const rng = seeded(digits);
     let recent = [];
@@ -113,7 +123,6 @@ test('上級は2〜19の倍数を出さず、全部選ぶと「ない」は素�
       const set = generateSet({ digits, primes: ADVANCED_PRIMES, skip: BASIC_PRIMES, recent, rng });
       verify(set, digits, ADVANCED_PRIMES);
       assert.ok(set.every((q) => BASIC_PRIMES.every((p) => q.n % p)));
-      assert.ok(set.every((q) => q.answer || q.group === 'prime'));
       assert.ok(set.every((q) => !recent.includes(q.n)));
       recent = push(recent, set);
     }

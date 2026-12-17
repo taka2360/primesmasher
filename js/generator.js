@@ -42,8 +42,8 @@ let lastPools = { key: '' };
 
 /**
  * 候補を、選んだ素数のうち最小の約数ごと・素数・どれでも割れない合成数に分ける。
- * 2, 3, 5 を選んでいないときは、その倍数を「ある」「ない」の両側から除く。
- * 片側だけ除くと偶奇で見抜けてしまう。候補が足りないときだけ両側とも除かない。
+ * 2, 3, 5 を選んでいないときは、その倍数を除く。「ない」は素数なので、
+ * 除かないと偶数というだけで「ある」と見抜けてしまう。候補が足りないときだけ除かない。
  * skip の倍数は、候補が足りなくても出さない(上級では2〜19)。
  */
 export function getPools(digits, primes, skip = []) {
@@ -54,7 +54,7 @@ export function getPools(digits, primes, skip = []) {
   let pools = buildPools(digits, sorted, [...excluded, ...skip]);
   const relaxed = excluded.length > 0 && countYes(pools) < HALF;
   if (relaxed) pools = buildPools(digits, sorted, skip);
-  lastPools = { key, relaxed, ...pools };
+  lastPools = { key, ...pools };
   return lastPools;
 }
 
@@ -103,13 +103,7 @@ function shuffle(items, rng) {
   return items;
 }
 
-/** 「ない」側に混ぜる合成数の数。候補の比率に合わせ、十分あれば最低2問は出す。 */
-function roughCount({ rough, prime, relaxed }, rng) {
-  const expected = (HALF * rough.length) / (rough.length + prime.length);
-  const rounded = Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
-  return Math.min(Math.max(rounded, rough.length >= 100 ? 2 : 0), relaxed ? 8 : 5, rough.length);
-}
-
+/** 「ある」は選んだ素数の倍数、「ない」は素数だけ。選んでいない素数どうしの積は出さない。 */
 export function generateSet({ digits, primes, skip = [], stats = {}, recent = [], rng = Math.random }) {
   if (!canGenerate(digits, primes, skip)) throw new RangeError('出題できる数が足りません');
   const pools = getPools(digits, primes, skip);
@@ -134,10 +128,8 @@ export function generateSet({ digits, primes, skip = [], stats = {}, recent = []
     if (!takeYes(order[0])) takeYes(order[1]);
   }
 
-  const roughs = roughCount(pools, rng);
   for (let i = 0; i < HALF; i++) {
-    const group = i < roughs ? 'rough' : 'prime';
-    questions.push({ n: picker.take(pools[group]), answer: false, group });
+    questions.push({ n: picker.take(pools.prime), answer: false, group: 'prime' });
   }
   return shuffle(questions, rng);
 }
@@ -148,7 +140,7 @@ export function replaceQuestion({
 }) {
   const pools = getPools(digits, primes, skip);
   const picker = createPicker(recent, new Set(questions.map((q) => q.n)), rng);
-  const groups = question.answer ? { ...pools.yes } : { prime: pools.prime, rough: pools.rough };
+  const groups = question.answer ? pools.yes : { prime: pools.prime };
   for (const group of [question.group, ...Object.keys(groups)]) {
     const n = picker.take(groups[group]);
     if (n !== null) return { n, answer: question.answer, group: question.answer ? Number(group) : group };
