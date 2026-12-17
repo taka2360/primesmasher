@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADVANCED_PRIMES, BASIC_PRIMES, checkDivisibility, eliminateForThree, factorize } from '../js/math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, FLOW, checkDivisibility, eliminateForThree, factorize, getMethod } from '../js/math.js';
 
-const MAX = 99999;
+const MAX = 9999;
 const ALL = [...BASIC_PRIMES, ...ADVANCED_PRIMES];
 const composite = new Uint8Array(MAX + 1);
 for (let i = 2; i * i <= MAX; i++) {
@@ -26,6 +26,10 @@ test('全数で見抜き方の結論が割り算と一致し、有限回で終�
         assert.ok(c.steps.length <= 5 && c.final < 100, `${n} / ${p}`);
         for (const s of c.steps) {
           assert.ok(s.scope.includes(p));
+          // 解説の「なぜ」で使う数が、p の倍数になっている
+          const multiple = s.size > 1 ? 10 ** s.size - s.times : 10 * s.times - 1;
+          if (multiple % p) assert.fail(`${n} / ${p}: ${multiple}`);
+          if (s.size > 1 ? s.from - multiple * s.high !== s.value : s.from + multiple * s.low !== s.value * 10) assert.fail(`${n} / ${p}: ${s.expr}`);
           for (const q of s.scope) if ((s.value % q === 0) !== (n % q === 0)) assert.fail(`${n} scope ${q}`);
         }
       }
@@ -34,7 +38,7 @@ test('全数で見抜き方の結論が割り算と一致し、有限回で終�
 });
 
 test('式の文字列を計算すると表示値になる', () => {
-  for (let n = 10; n <= MAX; n += 7) {
+  for (let n = 10; n <= MAX; n++) {
     for (const p of ALL.slice(3)) {
       for (const { expr, value } of checkDivisibility(n, p).steps) {
         const total = expr.replaceAll('−', '+ -').split('+').reduce((sum, term) => {
@@ -56,9 +60,47 @@ test('3の消去法の例', () => {
 
 test('4199 の解説と、ついでにわかる素数の範囲', () => {
   const c = checkDivisibility(4199, 13);
-  assert.deepEqual(c.steps.map((s) => s.value), [195, 39]);
+  assert.deepEqual(c.steps.map((s) => s.value), [195, 91]);
   assert.deepEqual(c.steps[0].scope, [7, 11, 13]);
-  assert.deepEqual(checkDivisibility(4199, 59).steps[0], checkDivisibility(4199, 17).steps[0]);
   assert.deepEqual(checkDivisibility(4199, 53).steps[0], checkDivisibility(4199, 19).steps[0]);
-  assert.deepEqual(checkDivisibility(4199, 37).steps[0], { expr: '199 + 4', value: 203, scope: [3, 37] });
+  const { expr, value, scope } = checkDivisibility(4199, 37).steps[0];
+  assert.deepEqual({ expr, value, scope }, { expr: '199 + 4', value: 203, scope: [3, 37] });
+});
+
+test('下3桁で区切れない素数は、残りの縮め方だけで判定する', () => {
+  assert.equal(getMethod(47).cut, null);
+  assert.deepEqual(getMethod(79), { cut: null, rest: { size: 1, times: 8 } });
+  assert.deepEqual(checkDivisibility(2291, 79).steps.map((s) => s.value), [237, 79]);
+  assert.throws(() => getMethod(101), RangeError);
+});
+
+test('見る順番は2〜19をすべて含み、7, 11, 13 は最初の引き算を共有する', () => {
+  assert.deepEqual(FLOW.flat().sort((a, b) => a - b), BASIC_PRIMES);
+  for (let n = 1000; n <= MAX; n++) {
+    const [seven, eleven, thirteen] = [7, 11, 13].map((p) => checkDivisibility(n, p).steps[0].value);
+    assert.ok(seven === eleven && eleven === thirteen);
+  }
+});
+
+test('見抜き方のページに載せた 6859 の例', () => {
+  const values = (p) => checkDivisibility(6859, p).steps.map((s) => s.value);
+  assert.deepEqual([7, 11, 13, 17, 19].map(values), [[853, 69], [853, 61], [853, 21], [-77], [817, 57]]);
+  let easy = 0;
+  let all = 0;
+  for (let n = 1000; n <= MAX; n++) {
+    if ([2, 3, 5].some((p) => n % p === 0)) easy++;
+    if (BASIC_PRIMES.some((p) => n % p === 0)) all++;
+  }
+  assert.equal(Math.round((easy / all) * 10), 9);
+});
+
+test('2桁の倍数は2, 3, 5で割ると、素数そのものか 49, 77, 91 だけが残る', () => {
+  const left = new Set();
+  for (const p of [7, 11, 13, 17, 19]) {
+    for (let n = p; n < 100; n += p) {
+      const rest = factorize(n).filter((q) => q > 5).reduce((a, b) => a * b, 1);
+      if (rest !== p) left.add(rest);
+    }
+  }
+  assert.deepEqual([...left].sort((a, b) => a - b), [49, 77, 91]);
 });

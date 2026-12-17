@@ -40,7 +40,7 @@
           <div class="choices choices-primes" id="train-primes"></div>
         </fieldset>
         <p class="hint" id="train-note"></p>
-        <fieldset><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
+        <fieldset id="digits-field"><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
         <fieldset><legend>制限時間</legend><div class="choices" id="train-limit"></div></fieldset>
         <p class="hint" id="train-clear"></p>
         <div class="start">
@@ -52,108 +52,116 @@
 
     <section id="view-tips" class="view" hidden>
       <h1>見抜き方</h1>
-      <div class="tips-tool">
-      <form id="tips-form" novalidate>
-        <label for="tips-number">数を入れると、計算の手順を表示します</label>
-        <div class="field">
-          <input id="tips-number" name="number" type="text" inputmode="numeric" autocomplete="off" maxlength="5" value="4199" aria-describedby="tips-error">
-          <button class="btn" type="submit">調べる</button>
-        </div>
-        <p class="error" id="tips-error" role="alert"></p>
-      </form>
-      <div id="tips-result" aria-live="polite"></div>
-      </div>
+      <section class="tips-order">
+        <h2>3秒で見る順番</h2>
+        <p>上から順に調べ、割れたらすぐ「ある」。4桁の数全体では、「ある」の約9割が 1 と 2 で決まります。例は 6859 です。</p>
+        <ol class="order">
+          <li>
+            <h3>2, 5 <small>一の位を見る</small></h3>
+            <p>偶数か、0か5なら「ある」。</p>
+            <p class="example">9 なので違う</p>
+          </li>
+          <li>
+            <h3>3 <small>数字を消す</small></h3>
+            <p>0, 3, 6, 9 は無視。1, 4, 7 と 2, 5, 8 は、1つずつペアで消す。同じ仲間が3つでも消す。全部消えたら「ある」。</p>
+            <p class="example">6 と 9 は無視、8 と 5 は同じ仲間なので残る</p>
+          </li>
+          <li>
+            <h3>7, 11, 13 <small>下3桁から千の位を引く</small></h3>
+            <p>出た数の下2桁に、百の位を使った計算をする。</p>
+            <p class="example">859 − 6 = 853</p>
+            <table class="combo">
+              <tbody>
+                <tr><th scope="row">7</th><td>百の位×2 を足す</td><td>53 + 8×2 = 69</td></tr>
+                <tr><th scope="row">11</th><td>百の位を足す</td><td>53 + 8 = 61</td></tr>
+                <tr><th scope="row">13</th><td>百の位×4 を引く</td><td>53 − 8×4 = 21</td></tr>
+              </tbody>
+            </table>
+          </li>
+          <li>
+            <h3>17 <small>下2桁から、上2桁×2 を引く</small></h3>
+            <p>元の数に戻って、まん中で区切る。マイナスは無視していい。</p>
+            <p class="example">59 − 68×2 = −77</p>
+          </li>
+          <li>
+            <h3>19 <small>下3桁から、千の位×7 を引く</small></h3>
+            <p>出た数の下2桁に、百の位×5 を足す。</p>
+            <p class="example">859 − 6×7 = 817、17 + 8×5 = 57 = 19×3 で「ある」</p>
+          </li>
+        </ol>
+        <p>3桁の数なら、千の位の引き算を飛ばします。最後まで割れなければ「ない」です。</p>
+        <h3 class="known-title">最後に見分ける2桁の倍数</h3>
+        <p>調べている素数の行だけを見ます。17 を調べて 51 になったら「ある」です。</p>
+        <table class="known">
+          <tbody>
+            <tr><th scope="row">7</th><td>九九と、70, 77, 84, <strong>91</strong>, 98</td></tr>
+            <tr><th scope="row">11</th><td>ゾロ目</td></tr>
+            <tr><th scope="row">13</th><td>13, 26, 39, 52, 65, 78, <strong>91</strong></td></tr>
+            <tr><th scope="row">17</th><td>17, 34, 51, 68, 85</td></tr>
+            <tr><th scope="row">19</th><td>19, 38, 57, 76, 95</td></tr>
+          </tbody>
+        </table>
+        <p>迷ったら 2, 3, 5 で割ります。51 は3で割ると 17 なので、17の倍数です。2, 3, 5 で割れない 91 = 7×13 は、見落としやすいので覚えます。</p>
+        <p>まだ3桁なら同じ計算をもう一度。0になったら割り切れます。</p>
+      </section>
 
-      <div class="tips-guide">
-      <h2>3の倍数は、足さずに消す</h2>
-      <ol class="rules">
-        <li>0, 3, 6, 9 は無視する。</li>
-        <li>同じ数字が3つあれば無視する。</li>
-        <li>1, 4, 7 のどれかと 2, 5, 8 のどれかを、ペアで消す。</li>
-        <li>1, 4, 7 の仲間だけで3つ、または 2, 5, 8 の仲間だけで3つそろったら消す。</li>
-      </ol>
-      <p>全部消えれば3の倍数です。4, 5, 6 のように連続する3つの数字も、まとめて消せます。</p>
+      <section class="tips-try">
+        <h2>この順番で試す</h2>
+        <form id="tips-form" novalidate>
+          <label for="tips-number">9999までの好きな数</label>
+          <div class="field">
+            <input id="tips-number" name="number" type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="6859" aria-describedby="tips-error">
+            <button class="btn" type="submit">調べる</button>
+          </div>
+          <p class="error" id="tips-error" role="alert"></p>
+        </form>
+        <button class="btn btn-wide" type="button" id="tips-random">別の数で試す</button>
+        <div id="tips-result" aria-live="polite"></div>
+      </section>
 
-      <h2>4桁と5桁は、下3桁で区切る</h2>
-      <p>下3桁より上を a、下3桁を b とします。4199 なら a は 4、b は 199 です。</p>
-      <table>
-        <thead><tr><th scope="col">わかる素数</th><th scope="col">見る値</th><th scope="col">理由</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">7, 11, 13</th><td>b − a</td><td>1001 = 7×11×13</td></tr>
-          <tr><th scope="row">17, 59</th><td>b − a×3</td><td>1003 = 17×59</td></tr>
-          <tr><th scope="row">19, 53</th><td>b − a×7</td><td>1007 = 19×53</td></tr>
-          <tr><th scope="row">3, 37</th><td>b + a</td><td>999 = 27×37</td></tr>
-        </tbody>
-      </table>
-      <p>17 と 59、19 と 53 は同じ値を使うので、1回の計算で両方を調べられます。出た値からわかるのは、左の列の素数だけです。4199 の 199 − 4 = 195 は5で割れますが、4199 は5で割れません。</p>
+      <section class="tips-pick">
+        <h2>素数ごとに復習する</h2>
+        <p>苦手な素数や、上級の素数の見抜き方を確かめられます。</p>
+        <fieldset><legend>基本</legend><div class="choices choices-tips" id="tips-basic"></div></fieldset>
+        <fieldset><legend>上級</legend><div class="choices choices-tips" id="tips-advanced"></div></fieldset>
+      </section>
 
-      <h2>3桁は、さらに縮める</h2>
-      <table>
-        <thead><tr><th scope="col">素数</th><th scope="col">見る値</th><th scope="col">391 の場合</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">7</th><td>百の位×2 + 下2桁</td><td>6 + 91 = 97</td></tr>
-          <tr><th scope="row">11</th><td>百の位 + 一の位 − 十の位</td><td>3 + 1 − 9 = −5</td></tr>
-          <tr><th scope="row">13</th><td>一の位を取った数 + 一の位×4</td><td>39 + 4 = 43</td></tr>
-          <tr><th scope="row">17</th><td>一の位を取った数 − 一の位×5</td><td>39 − 5 = 34</td></tr>
-          <tr><th scope="row">19</th><td>一の位を取った数 + 一の位×2</td><td>39 + 2 = 41</td></tr>
-          <tr><th scope="row">37</th><td>下2桁 − 百の位×11</td><td>91 − 33 = 58</td></tr>
-          <tr><th scope="row">53</th><td>下2桁 − 百の位×6</td><td>91 − 18 = 73</td></tr>
-          <tr><th scope="row">59</th><td>一の位を取った数 + 一の位×6</td><td>39 + 6 = 45</td></tr>
-        </tbody>
-      </table>
-      <p>34 は17の倍数なので、391 は17で割れます。まだ3桁なら、同じ計算を繰り返します。負の数になったら符号は無視し、0になったら割り切れます。</p>
+      <section class="lesson" aria-labelledby="lesson-title">
+        <h2 id="lesson-title"></h2>
+        <dl class="method" id="lesson-method"></dl>
+        <h3 id="lesson-example"></h3>
+        <div id="lesson-result" aria-live="polite"></div>
+        <button class="btn btn-wide" type="button" id="tips-example">別の例を見る</button>
+      </section>
 
-      <h2>覚えておく2桁の倍数</h2>
-      <table>
-        <tbody>
-          <tr><th scope="row">7</th><td>77, 84, 91, 98(九九の続き)</td></tr>
-          <tr><th scope="row">13</th><td>26, 39, 52, 65, 78, 91</td></tr>
-          <tr><th scope="row">17</th><td>34, 51, 68, 85</td></tr>
-          <tr><th scope="row">19</th><td>38, 57, 76, 95</td></tr>
-          <tr><th scope="row">37</th><td>74</td></tr>
-        </tbody>
-      </table>
+      <section class="tips-more">
+        <h2>2〜19で割れなかったら</h2>
+        <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のような合成数もあります。ここからが上級です。</p>
 
-      <h2>2〜19で割れなければ素数?</h2>
-      <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のように、19以下の素因数がない合成数もあります。</p>
+        <h2>上級は、一の位が1か9の素数から</h2>
+        <p>近い10の倍数を見れば、計算を思い出せます。29 は 30 に近いので3倍、41 は 40 に近いので4倍です。一の位が9の素数なら足し、1の素数なら引きます。</p>
+        <table>
+          <tbody>
+            <tr><th scope="row">29, 59, 79, 89</th><td>残りに、一の位の 3, 6, 8, 9 倍を足す</td></tr>
+            <tr><th scope="row">31, 41, 61, 71</th><td>残りから、一の位の 3, 4, 6, 7 倍を引く</td></tr>
+          </tbody>
+        </table>
 
-      <h2>上級: 一の位が1か9の素数は、同じ形で縮める</h2>
-      <p>一の位を取った数に、一の位の何倍かを足すか引きます。一の位が9なら足し、1なら引きます。</p>
-      <table>
-        <thead><tr><th scope="col">素数</th><th scope="col">一の位の何倍か</th><th scope="col">理由</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">29, 59, 79, 89</th><td>3, 6, 8, 9倍を足す</td><td>29 + 1 = 10×3</td></tr>
-          <tr><th scope="row">31, 41, 61, 71</th><td>3, 4, 6, 7倍を引く</td><td>31 − 1 = 10×3</td></tr>
-        </tbody>
-      </table>
-      <p>何倍かは、その素数にいちばん近い10の倍数から決まります。2291 を79で調べると、229 + 1×8 = 237、23 + 7×8 = 79 なので割れます。</p>
+        <h2>平方数の少し手前を疑う</h2>
+        <p>同じ数どうしの積から 1, 4, 9 を引いた数は、積に分けられます。</p>
+        <ul class="squares">
+          <li>3599 = 60×60 − 1 = 59×61</li>
+          <li>2021 = 45×45 − 4 = 43×47</li>
+          <li>4891 = 70×70 − 9 = 67×73</li>
+        </ul>
 
-      <h2>上級: 一の位が3か7の素数</h2>
-      <p>4桁と5桁では、まず左の計算をします。3桁になったら右の計算で縮めます。</p>
-      <table>
-        <thead><tr><th scope="col">素数</th><th scope="col">4桁と5桁</th><th scope="col">3桁</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">23</th><td class="formula">b + a×11</td><td>一の位を取った数 + 一の位×7</td></tr>
-          <tr><th scope="row">43</th><td class="formula">b + a×11</td><td>下2桁 + 百の位×14</td></tr>
-          <tr><th scope="row">67</th><td class="formula">b − a×5</td><td>下2桁 − 百の位×34</td></tr>
-          <tr><th scope="row">73</th><td class="formula">b − a×22</td><td>下2桁 + 百の位×27</td></tr>
-          <tr><th scope="row">83</th><td class="formula">b + a×4</td><td>下2桁 + 百の位×17</td></tr>
-          <tr><th scope="row">47</th><td colspan="2">下2桁 + それより上の数×6</td></tr>
-          <tr><th scope="row">97</th><td colspan="2">下2桁 + それより上の数×3</td></tr>
-        </tbody>
-      </table>
-      <p>23 と 43 は 989 = 23×43 なので、同じ値で両方を調べられます。37 と 53 は、上の基本の計算をそのまま使います。</p>
-
-      <h2>上級: 平方数から少し引いた数を疑う</h2>
-      <p>平方数から 1, 4, 9 のような小さな平方数を引いた数は、積に分けられます。3599 = 60×60 − 1 = 59×61、4891 = 70×70 − 9 = 67×73 です。</p>
-
-      <h2>上級: 覚えてしまう153個</h2>
-      <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は次の153個だけです。3秒で答えるには、よく間違える数から覚えるのが近道です。</p>
-      <details>
-        <summary>一覧を見る</summary>
-        <dl class="products" id="products"></dl>
-      </details>
-      </div>
+        <h2>覚えてしまう153個</h2>
+        <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は153個だけです。よく間違える数から覚えるのが近道です。</p>
+        <details>
+          <summary>一覧を見る</summary>
+          <dl class="products" id="products"></dl>
+        </details>
+      </section>
     </section>
 
     <section id="view-records" class="view" hidden>

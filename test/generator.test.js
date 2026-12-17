@@ -32,9 +32,9 @@ function verify(set, digits, primes) {
 const extreme = Object.fromEntries(PRIMES.map((p) => [p, { n: 1000, ok: p === 19 ? 0 : 1000 }]));
 const push = (recent, set) => [...recent, ...set.map((q) => q.n)].slice(-100);
 
-test('基本の8個と全11個で、2〜5桁のセットが常に条件を満たす', () => {
+test('基本の8個と全11個で、2〜4桁のセットが常に条件を満たす', () => {
   for (const primes of [BASIC_PRIMES, PRIMES]) {
-    for (const digits of [2, 3, 4, 5]) {
+    for (const digits of [2, 3, 4]) {
       const rng = seeded(digits);
       let recent = [];
       for (let i = 0; i < 150; i++) {
@@ -57,7 +57,6 @@ test('素数のあらゆる組み合わせで、出題できるか事前に断�
       else if (digits > 2) assert.equal(primes.length, 0, `${digits}桁 ${primes}`);
     }
   }
-  for (const p of PRIMES) verify(generateSet({ digits: 5, primes: [p], rng: seeded(p) }), 5, [p]);
   assert.equal(canGenerate(2, [19]), false);
   assert.equal(canGenerate(2, [7]), true);
 });
@@ -96,7 +95,7 @@ test('苦手の重みは平滑化され、下限がある', () => {
 });
 
 test('差し替え問題は答えが同じで、セット内と重複しない', () => {
-  for (const [digits, primes] of [[2, BASIC_PRIMES], [3, BASIC_PRIMES], [4, PRIMES], [5, [59]]]) {
+  for (const [digits, primes] of [[2, BASIC_PRIMES], [3, BASIC_PRIMES], [4, PRIMES], [4, [59]]]) {
     const questions = generateSet({ digits, primes, rng: seeded(5) });
     questions.forEach((question, i) => {
       const next = replaceQuestion({ question, questions, digits, primes, rng: seeded(6) });
@@ -107,7 +106,7 @@ test('差し替え問題は答えが同じで、セット内と重複しない',
 });
 
 test('上級は2〜19の倍数を出さず、全部選ぶと「ない」は素数だけ', () => {
-  for (const digits of [4, 5]) {
+  for (const digits of [4]) {
     const rng = seeded(digits);
     let recent = [];
     for (let i = 0; i < 100; i++) {
@@ -120,13 +119,10 @@ test('上級は2〜19の倍数を出さず、全部選ぶと「ない」は素�
     }
     for (const p of ADVANCED_PRIMES) {
       const config = { digits, primes: [p], skip: BASIC_PRIMES };
-      if (digits === 5 && p === 97) assert.equal(canGenerate(digits, [p], BASIC_PRIMES), false);
-      else {
-        const questions = generateSet({ ...config, rng });
-        verify(questions, digits, [p]);
-        const next = replaceQuestion({ ...config, question: questions[0], questions, rng });
-        assert.ok(BASIC_PRIMES.every((q) => next.n % q));
-      }
+      const questions = generateSet({ ...config, rng });
+      verify(questions, digits, [p]);
+      const next = replaceQuestion({ ...config, question: questions[0], questions, rng });
+      assert.ok(BASIC_PRIMES.every((q) => next.n % q));
     }
   }
   assert.equal(canGenerate(3, ADVANCED_PRIMES, BASIC_PRIMES), false);

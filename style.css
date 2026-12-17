@@ -156,20 +156,64 @@ body.playing { padding-bottom: 0; }
 .factors + p { margin-top: 4px; color: var(--text-dim); }
 
 /* 計算の手順 */
-.checks { margin: 20px 0 0; }
-.checks > div { display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding-block: 14px; border-top: 1px solid var(--line); }
-.checks dt { font: 800 2rem/1 var(--font-num); color: var(--text-dim); }
-.checks > .hit dt, .checks > .hit .conclusion { color: var(--good); }
-.checks dd { margin: 0; }
-.checks dd small { color: var(--text-dim); font-size: 0.8125rem; }
-.conclusion { font-weight: 700; }
+.trail { margin: 20px 0 0; }
+.trail > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); padding-block: 12px; border-top: 1px solid var(--line); }
+.trail dt { color: var(--text-dim); font: 800 1.75rem/1.2 var(--font-num); }
+.trail dd { display: grid; gap: 4px; margin: 0; }
+.line { display: flex; align-items: baseline; gap: 10px; }
+.line > b { flex: 0 0 1.25rem; color: var(--text-dim); font: 800 1.25rem/1 var(--font-num); }
+.line .part-eq { display: block; }
+.mark { margin-left: auto; color: var(--text-dim); font-size: 0.8125rem; white-space: nowrap; }
+.trail > .hit dt, .line.hit > b, .line.hit .mark { color: var(--good); }
+.line.hit { font-weight: 700; }
 .digits { display: flex; gap: 4px; margin-bottom: 8px; }
 .digits > * { display: grid; place-items: center; width: 40px; height: 52px; border-radius: 4px; background: var(--text); color: var(--bg); font: 800 2.25rem/1 var(--font-num); text-decoration: none; }
 .digits > s { position: relative; background: var(--surface); color: var(--line-strong); }
 .digits > s::after { content: ""; position: absolute; inset: 50% 4px auto; height: 3px; background: var(--signal); rotate: -24deg; }
 
 /* 見抜き方 */
-#view-tips form { margin-top: 12px; }
+h3 { margin: 0; font-size: 1rem; line-height: 1.5; }
+#view-tips section > p { color: var(--text-dim); }
+#view-tips form { margin-top: 24px; }
+.order { display: grid; gap: 16px; margin: 16px 0; padding: 0; list-style: none; counter-reset: order; }
+.order li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); counter-increment: order; }
+.order li::before { content: counter(order); color: var(--signal); font: 800 2rem/0.9 var(--font-num); }
+.order h3 small { margin-left: 6px; font-size: 0.9375rem; }
+.order p { color: var(--text-dim); font-size: 0.9375rem; }
+.order > li > * { grid-column: 2; }
+.order li::before { grid-column: 1; grid-row: 1; }
+.order .example { color: var(--signal-hi); }
+.order table { margin-block: 4px 0; font-size: 0.9375rem; }
+.combo th, .combo td { padding-block: 6px; }
+.combo td:last-child { padding-right: 0; color: var(--signal-hi); text-align: right; white-space: nowrap; }
+.known-title { margin-top: 24px; }
+.known { margin-block: 4px 12px; }
+.known th, .known td { padding-block: 6px; }
+.known strong { color: var(--signal-hi); }
+#tips-random { margin-top: 4px; }
+#lesson-example { margin-top: 24px; }
+.tips-pick fieldset { margin-top: 12px; }
+.choices-tips { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.choices-tips > .choice > span { height: 48px; font-size: 1.75rem; line-height: 48px; }
+.method { margin: 8px 0 0; }
+.method > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.method dt { color: var(--text-dim); }
+.method dd { margin: 0; font-weight: 700; }
+.steps { display: grid; gap: 24px; margin: 12px 0 0; padding: 0; list-style: none; }
+.split { display: flex; gap: 6px; }
+.split > span { display: grid; justify-items: center; gap: 4px; min-width: 56px; }
+.split b { display: grid; place-items: center; width: 100%; height: 52px; padding-inline: 12px; border-radius: 4px; background: var(--text); color: var(--bg); font: 800 2.25rem/1 var(--font-num); }
+.split .part b { background: var(--signal); color: var(--on-signal); }
+.split small { color: var(--text-dim); font-size: 0.8125rem; white-space: nowrap; }
+.equation { margin-top: 6px; font: 700 1.875rem/1.3 var(--font-num); }
+.equation .part { color: var(--signal); }
+.equation .times { margin-inline: 2px; font: 700 1.25rem/1 var(--font); }
+.answer { margin-top: 20px; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); }
+.answer strong { display: block; font-size: 1.25rem; }
+.answer.hit strong { color: var(--good); }
+#lesson-result details p { color: var(--text-dim); margin-bottom: 8px; }
+#tips-example { margin-top: 12px; }
+.squares { margin: 8px 0; padding-left: 1.25em; }
 .field { display: flex; gap: 6px; margin-top: 8px; }
 .field input {
   flex: 1; min-width: 0; height: 72px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius);
@@ -177,8 +221,6 @@ body.playing { padding-bottom: 0; }
 }
 .field .btn { min-height: 72px; }
 .field input[aria-invalid="true"] { border-color: var(--bad); }
-.rules { margin: 8px 0; padding-left: 1.5em; }
-.rules li::marker { color: var(--signal); font-weight: 700; }
 
 /* 折りたたみと、積の一覧 */
 summary { min-height: 48px; padding-block: 10px; color: var(--signal-hi); font-weight: 700; cursor: pointer; }
@@ -194,7 +236,6 @@ table { width: 100%; margin-block: 12px; border-collapse: collapse; }
 th, td { padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; font-weight: 400; }
 thead th { color: var(--text-dim); font-size: 0.8125rem; white-space: nowrap; }
 tbody th { font-weight: 700; }
-.formula { white-space: nowrap; }
 .stats th:not(:first-child), .stats td { text-align: right; white-space: nowrap; }
 .stats td:nth-child(2) { font-weight: 700; }
 .stats th:last-child, .stats td:last-child { padding-right: 0; }
@@ -251,7 +292,8 @@ tbody th { font-weight: 700; }
   #answer-no { grid-area: 2 / 1; }
   #answer-yes { grid-area: 2 / 3; }
   .stage { grid-area: 2 / 2; }
-  .btn-answer { font-size: 2.25rem; }
+  .btn-answer { padding-inline: 8px; font-size: 2.25rem; white-space: nowrap; }
+  #next { font-size: min(2.25rem, 3.2vw); }
   [data-phase="paused"] .stage { grid-column: 1 / 3; }
   #next-actions { grid-area: 2 / 3; top: 64px; height: calc(100dvh - 64px); }
 
@@ -264,12 +306,19 @@ tbody th { font-weight: 700; }
   .verdict > span { max-width: none; font-size: 1.75rem; }
   .verdict .time { font-size: 2.75rem; }
   #feedback .factors { font-size: clamp(2.5rem, 4.2vw, 3.5rem); }
-  #feedback .checks { grid-area: 2 / 2 / 4 / 3; padding-left: 0; }
-  #feedback .checks > div:first-child { border-top: 0; }
+  #feedback .trail { grid-area: 2 / 2 / 4 / 3; padding-left: 0; }
+  #feedback .trail > div:first-child { border-top: 0; }
 
   #view-tips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px; }
   #view-tips > h1 { grid-column: 1 / -1; }
-  .tips-guide > h2:first-child { margin-top: 12px; }
+  #view-tips h2 { margin-top: 36px; }
+  #view-tips > section > h2:first-child { margin-top: 12px; }
+  .tips-order { grid-area: 2 / 1; }
+  .tips-try { grid-area: 2 / 2; }
+  .tips-pick, .lesson { margin-top: 48px; }
+  .tips-more { grid-column: 1 / -1; columns: 2; column-gap: 64px; margin-top: 48px; }
+  .tips-more > details { break-inside: auto; }
+  .choices-tips > .choice > span { height: 52px; font-size: 2rem; line-height: 52px; }
 
   #records-body:has(.stats) { columns: 2; column-gap: 64px; }
   #records-body > :is(.hint, .reset) { column-span: all; }

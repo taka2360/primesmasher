@@ -5,6 +5,12 @@ export const PRIMES = [...BASIC_PRIMES, ...BONUS_PRIMES];
 /** 上級で扱う、20以上100未満の素数。 */
 export const ADVANCED_PRIMES = [23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
 
+/**
+ * 3秒で見る順番。同じ引き算を使い回せる 7, 11, 13 は1回で調べる。
+ * 4桁までの「ある」の約9割は、最初の2組(2, 5 と 3)で決まる。
+ */
+export const FLOW = [[2, 5], [3], [7, 11, 13], [17], [19]];
+
 export function factorize(n) {
   const factors = [];
   let rest = n;
@@ -57,7 +63,7 @@ export function eliminateForThree(n) {
 const CUTS = [
   { times: 1, scope: [3, 37] },
   { times: -1, scope: [7, 11, 13] },
-  { times: -3, scope: [17, 59] },
+  { times: -3, scope: [59] },
   { times: -7, scope: [19, 53] },
   { times: 11, scope: [23, 43] },
   { times: -5, scope: [67] },
@@ -66,20 +72,32 @@ const CUTS = [
 ];
 
 // 10t + u を t + u×times に縮める。10k−1 の素数は +k、10k+1 の素数は −k になる。
-const ONES = { 13: 4, 17: -5, 19: 2, 23: 7, 29: 3, 31: -3, 41: -4, 59: 6, 61: -6, 71: -7, 79: 8, 89: 9 };
-// 100h + r を r + h×times に縮める。
-const HUNDREDS = { 37: -11, 43: 14, 47: 6, 53: -6, 67: -34, 73: 27, 83: 17, 97: 3 };
+const ONES = { 23: 7, 29: 3, 31: -3, 41: -4, 59: 6, 61: -6, 71: -7, 79: 8, 89: 9 };
+// 100h + r を r + h×times に縮める。2〜19はすべてこの形なので、順番に見ても区切り方が変わらない。
+const HUNDREDS = { 7: 2, 11: 1, 13: -4, 17: -2, 19: 5, 37: -11, 43: 14, 47: 6, 53: -6, 67: -34, 73: 27, 83: 17, 97: 3 };
 
-function reduceHundreds(v, p) {
-  const tens = Math.floor(v / 10);
-  const one = v % 10;
-  const hundreds = Math.floor(v / 100);
-  const low = v % 100;
-  if (p === 7) return { expr: `${hundreds}×2 + ${low}`, value: hundreds * 2 + low };
-  if (p === 11) return { expr: `${hundreds} + ${one} − ${tens % 10}`, value: hundreds + one - (tens % 10) };
-  const [base, part, times] = p in ONES ? [tens, one, ONES[p]] : [low, hundreds, HUNDREDS[p]];
-  if (!times) throw new RangeError(`unsupported prime: ${p}`);
-  return { expr: `${base} ${times > 0 ? '+' : '−'} ${part}×${Math.abs(times)}`, value: base + part * times };
+/** p の縮め方。cut は4桁以上を下3桁で、rest は残りを下1桁か下2桁(size)で区切る。 */
+export function getMethod(p) {
+  const cut = CUTS.find(({ scope }) => scope.includes(p)) ?? null;
+  const rest = p in ONES ? { size: 1, times: ONES[p] } : { size: 2, times: HUNDREDS[p] };
+  if (!rest.times) throw new RangeError(`unsupported prime: ${p}`);
+  return { cut, rest };
+}
+
+/**
+ * from を上下に区切って縮める。下1桁で区切るときは一の位を、
+ * それ以外は上の数を times 倍して、もう一方に足す。
+ */
+function reduce(from, size, times, scope) {
+  const high = Math.floor(from / 10 ** size);
+  const low = from % 10 ** size;
+  const [base, part] = size === 1 ? [high, low] : [low, high];
+  const product = Math.abs(times) === 1 ? part : `${part}×${Math.abs(times)}`;
+  return {
+    from, size, times, scope, high, low,
+    expr: `${base} ${times > 0 ? '+' : '−'} ${product}`,
+    value: base + part * times,
+  };
 }
 
 /**
@@ -92,21 +110,14 @@ export function checkDivisibility(n, p) {
   }
   if (p === 3) return { prime: p, kind: 'eliminate', ...eliminateForThree(n) };
 
+  const { cut, rest } = getMethod(p);
   const steps = [];
   let value = n;
-  const cut = CUTS.find(({ scope }) => scope.includes(p));
-  if (value >= 1000 && cut) {
-    const a = Math.floor(value / 1000);
-    const b = value % 1000;
-    const { times, scope } = cut;
-    const next = b + a * times;
-    const product = Math.abs(times) === 1 ? a : `${a}×${Math.abs(times)}`;
-    steps.push({ expr: `${b} ${times > 0 ? '+' : '−'} ${product}`, value: next, scope });
-    value = Math.abs(next);
-  }
   while (value >= 100) {
-    const step = reduceHundreds(value, p);
-    steps.push({ ...step, scope: [p] });
+    const step = value >= 1000 && cut && !steps.length
+      ? reduce(value, 3, cut.times, cut.scope)
+      : reduce(value, rest.size, rest.times, [p]);
+    steps.push(step);
     value = Math.abs(step.value);
   }
   return { prime: p, kind: 'reduce', steps, final: value, divisible: value % p === 0 };

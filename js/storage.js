@@ -2,15 +2,16 @@ import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES } from './math.js';
 import { SET_SIZE } from './generator.js';
 
 export const STORAGE_KEY = 'primesmash-trainer:v1';
-export const DIGITS = [2, 3, 4, 5];
+// 以前は5桁も練習できた。新しい記録は増えないが、残っている成績は消さずに表示する。
+export const OLD_DIGITS = 5;
 /**
  * primes は選べる素数、clear はクリアに必要な素数、skip は倍数を出さない素数。
- * 上級の3桁は候補が9個しかないので、4桁から。
+ * ゲームの上限は9999。上級の3桁は候補が9個しかないので、4桁だけにする。
  */
 export const LEVELS = {
-  basic: { digits: DIGITS, primes: PRIMES, clear: BASIC_PRIMES, skip: [], settings: { digits: 2, limit: 10 } },
+  basic: { digits: [2, 3, 4], primes: PRIMES, clear: BASIC_PRIMES, skip: [], settings: { digits: 2, limit: 10 } },
   advanced: {
-    digits: [4, 5], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
+    digits: [4], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
   },
 };
 export const LIMITS = [0, 10, 5, 3];
@@ -24,7 +25,8 @@ const tally = () => ({ n: 0, ok: 0, timed: 0, ms: 0 });
 const tallies = (keys) => Object.fromEntries(keys.map((k) => [k, tally()]));
 
 /** 1つのレベルの成績・出題履歴・設定。 */
-function createBook({ digits, primes, clear, settings }) {
+function createBook({ digits: current, primes, clear, settings }) {
+  const digits = [...current, OLD_DIGITS];
   return {
     cleared: Object.fromEntries(digits.map((d) => [d, false])),
     digits: tallies(digits),
@@ -60,13 +62,14 @@ function restoreTallies(target, saved) {
 
 function restoreBook(book, saved, { digits, primes }) {
   for (const group of ['digits', 'yes', 'no']) restoreTallies(book[group], saved?.[group]);
-  for (const d of digits) {
+  for (const d of [...digits, OLD_DIGITS]) {
     book.cleared[d] = saved?.cleared?.[d] === true;
     const recent = saved?.recent?.[d];
     if (Array.isArray(recent)) book.recent[d] = recent.filter(isCount).slice(-RECENT_SIZE);
   }
   const s = saved?.settings ?? {};
   if (digits.includes(s.digits)) book.settings.digits = s.digits;
+  else if (s.digits === OLD_DIGITS) book.settings.digits = 4;
   if (LIMITS.includes(s.limit)) book.settings.limit = s.limit;
   if (Array.isArray(s.primes)) book.settings.primes = primes.filter((p) => s.primes.includes(p));
 }

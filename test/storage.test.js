@@ -29,7 +29,7 @@ test('上級のクリアと成績は、基本と別に保存する', () => {
   assert.equal(finishSet(state, advanced), true);
   assert.deepEqual([state.cleared[4], state.advanced.cleared[4]], [false, true]);
   state.level = 'advanced';
-  state.advanced.settings = { digits: 5, limit: 3, primes: [23, 97] };
+  state.advanced.settings = { digits: 4, limit: 3, primes: [23, 97] };
   recordAnswer(state.advanced, { digits: 4, answer: true, group: 97, correct: true, ms: 900 });
   rememberNumber(state.advanced, 4, 9409);
   assert.equal(state.digits[4].n, 0);
@@ -72,6 +72,16 @@ test('統合前の保存データから記録を引き継ぐ', () => {
   assert.equal(state.level, 'basic');
   assert.deepEqual(state.advanced, createState().advanced);
   assert.deepEqual(state.settings, { digits: 4, limit: 3, primes: [...BASIC_PRIMES] });
+});
+
+test('5桁があったころの成績は残し、設定は4桁に直す', () => {
+  const t = { n: 4, ok: 3, timed: 4, ms: 8000 };
+  const state = loadState(fakeStorage(JSON.stringify({
+    digits: { 5: t }, cleared: { 5: true }, settings: { digits: 5 }, advanced: { digits: { 5: t }, settings: { digits: 5 } },
+  })));
+  assert.deepEqual([state.digits[5], state.advanced.digits[5]], [t, t]);
+  assert.equal(state.cleared[5], true);
+  assert.deepEqual([state.settings.digits, state.advanced.settings.digits], [4, 4]);
 });
 
 test('壊れた保存データや使えないストレージでも起動する', () => {

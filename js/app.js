@@ -1,7 +1,7 @@
-import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES, checkDivisibility, factorize } from './math.js';
-import { MAX_FACTOR, canGenerate, generateSet, replaceQuestion } from './generator.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, FLOW, PRIMES, checkDivisibility, factorize, getMethod } from './math.js';
+import { canGenerate, generateSet, getPools, replaceQuestion } from './generator.js';
 import {
-  CLEAR_LIMIT, CLEAR_SCORE, LEVELS, LIMITS, OLD_DRILL_PRIMES, coversLevel, createState,
+  CLEAR_LIMIT, CLEAR_SCORE, LEVELS, LIMITS, OLD_DIGITS, OLD_DRILL_PRIMES, coversLevel, createState,
   finishSet, getBook, loadState, recordAnswer, rememberNumber, saveState,
 } from './storage.js';
 
@@ -9,12 +9,11 @@ const NEXT_GUARD_MS = 300;
 const READY_MS = 900;
 const TABS = ['train', 'tips', 'records'];
 const VIEWS = [...TABS, 'play', 'result'];
-const ALL_PRIMES = [...BASIC_PRIMES, ...ADVANCED_PRIMES];
 const LEVEL_TEXT = {
   basic: {
     name: '基本', range: '2〜19', preset: '19まで', presetPrimes: BASIC_PRIMES,
     title: '19以下の素因数はある?',
-    note: '37, 53, 59 は、ほかの素数と同じ計算でついでにわかります。',
+    note: '37, 53, 59 は、ほかの素数と同じように下3桁で区切って調べられます。',
     clear: '19までを全部選び',
   },
   advanced: {
@@ -148,6 +147,7 @@ function renderLevelSettings() {
   $('train-note').textContent = note;
   $('train-clear').textContent = clearRule(state.level);
   renderPrimes();
+  $('digits-field').hidden = LEVELS[state.level].digits.length === 1;
   renderRadios('train-digits', 'digits', LEVELS[state.level].digits, digitsLabel);
   renderRadios('train-limit', 'limit', LIMITS, limitLabel);
   updateStart();
@@ -317,7 +317,6 @@ function factorText(n) {
 }
 
 function primesText(primes) {
-  if (primes === ALL_PRIMES) return `2〜${MAX_FACTOR}の素数`;
   return primes.length === ADVANCED_PRIMES.length ? '23〜97の素数' : primes.join(', ');
 }
 
@@ -336,46 +335,63 @@ const STEP_TEXT = {
   triple: (d) => `${d} は同じ仲間が3つなので消える。`,
 };
 
-function explainEliminate(check) {
-  const removed = new Set(check.steps.flatMap((s) => s.removed));
-  const tiles = check.digits.map((d, i) => h(removed.has(i) ? 's' : 'span', {}, String(d)));
-  const left = check.divisible ? '全部消えた。' : `${check.remaining.join(', ')} が残った。`;
+const minus = (value) => String(value).replace('-', '−');
+const verdictMark = (ok) => h('span', { class: 'mark' }, ok ? '割れる' : '割れない');
+
+/** 縮めていく式を1行に並べる。共通の引き算は別に見せるので skipped で省く。 */
+function reduceLine(check, skipped, label) {
+  const { prime, final, divisible } = check;
+  const parts = check.steps.slice(skipped).map(({ expr, value }) => `${expr} = ${minus(value)}`);
+  if (divisible && final) parts.push(`${final} = ${prime}×${final / prime}`);
+  else if (!parts.length) parts.push(String(final));
+  return h('div', { class: divisible ? 'line hit' : 'line' },
+    label ? h('b', {}, String(prime)) : null,
+    h('span', {}, parts.map((part) => h('span', { class: 'part-eq' }, part))),
+    verdictMark(divisible));
+}
+
+function trailLines(checks) {
+  const [first] = checks;
+  if (first.kind === 'ones') {
+    const hit = checks.find((c) => c.divisible);
+    return [h('div', { class: hit ? 'line hit' : 'line' }, h('span', {}, `一の位は ${first.ones}`), verdictMark(hit))];
+  }
+  if (first.kind === 'eliminate') {
+    const gone = new Set(first.steps.flatMap((s) => s.removed));
+    return [
+      h('div', { class: 'digits', 'aria-hidden': 'true' },
+        first.digits.map((d, i) => h(gone.has(i) ? 's' : 'span', {}, String(d)))),
+      h('div', { class: first.divisible ? 'line hit' : 'line' },
+        h('span', {}, first.divisible ? '全部消えた' : `${first.remaining.join(', ')} が残る`), verdictMark(first.divisible)),
+    ];
+  }
+  const many = checks.length > 1;
+  const shared = many && first.steps[0]?.size === 3 ? first.steps[0] : null;
   return [
-    h('div', { class: 'digits', 'aria-hidden': 'true' }, tiles),
-    ...check.steps.map((s) => h('div', {}, STEP_TEXT[s.kind](s.digits.join(', ')))),
-    h('div', {}, left),
-  ];
+    shared && h('div', { class: 'line' }, h('span', {}, `${shared.expr} = ${minus(shared.value)}`)),
+    ...checks.map((c) => reduceLine(c, shared ? 1 : 0, many)),
+  ].filter(Boolean);
 }
 
-function explainReduce(check) {
-  const p = check.prime;
-  const lines = check.steps.map(({ expr, value, scope }) => h(
-    'div', {}, `${expr} = ${String(value).replace('-', '−')} `,
-    h('small', {}, `(わかるのは ${scope.join(', ')} だけ)`),
-  ));
-  let final;
-  if (check.final === 0) final = '0なので割り切れる。';
-  else if (check.divisible) final = `${check.final} = ${p}×${check.final / p}`;
-  else final = `${check.final} は${p}の倍数ではない。`;
-  return [...lines, h('div', {}, final)];
+/** 見る順番どおりに調べ、割れる素数が見つかったところで止める。 */
+function renderTrail(n, primes) {
+  const flow = FLOW.map((group) => group.filter((p) => primes.includes(p))).filter((group) => group.length);
+  const rest = primes.filter((p) => !FLOW.flat().includes(p)).map((p) => [p]);
+  const rows = [];
+  for (const group of [...flow, ...rest]) {
+    const hit = group.findIndex((p) => n % p === 0);
+    // 一の位は2と5を同時に見る。ほかは割れた時点で残りを調べない。
+    const looked = hit < 0 || group[0] === 2 ? group : group.slice(0, hit + 1);
+    rows.push(h('div', hit < 0 ? {} : { class: 'hit' },
+      h('dt', {}, group.join(', ')),
+      h('dd', {}, trailLines(looked.map((p) => checkDivisibility(n, p))))));
+    if (hit >= 0) break;
+  }
+  return h('dl', { class: 'trail' }, rows);
 }
-
-function renderCheck(n, prime) {
-  const check = checkDivisibility(n, prime);
-  let body;
-  if (check.kind === 'ones') body = [h('div', {}, `一の位が ${check.ones}。`)];
-  else if (check.kind === 'eliminate') body = explainEliminate(check);
-  else body = explainReduce(check);
-  return h('div', check.divisible ? { class: 'hit' } : {},
-    h('dt', {}, String(prime)),
-    h('dd', {}, body, h('div', { class: 'conclusion' },
-      check.divisible ? `${prime}で割れる` : `${prime}で割れない`)));
-}
-
-const renderChecks = (n, primes) => h('dl', { class: 'checks' }, primes.map((p) => renderCheck(n, p)));
 
 function renderFeedback({ n }, correct, timedOut, ms) {
-  const { primes } = session;
+  const { level, primes } = session;
   const hit = primes.find((p) => n % p === 0);
 
   let label = '× 不正解';
@@ -386,7 +402,8 @@ function renderFeedback({ n }, correct, timedOut, ms) {
       h('span', {}, label, ms === null ? null : h('span', { class: 'time' }, timeLabel(ms)))),
     h('p', { class: 'factors' }, factorText(n)),
     h('p', {}, verdictText(n, primes)),
-    renderChecks(n, hit ? [hit] : primes),
+    // 上級は順番に見るには素数が多すぎるので、割れる素数だけを説明する
+    renderTrail(n, level === 'advanced' && hit ? [hit] : primes),
   );
 }
 
@@ -438,22 +455,171 @@ function retryMisses() {
 
 /* ---------- 見抜き方 ---------- */
 
-function renderTip() {
+const signed = (times, name) => {
+  const amount = Math.abs(times) === 1 ? name : `${name}×${Math.abs(times)}`;
+  return times > 0 ? `${amount} を足す` : `${amount} を引く`;
+};
+
+/** 素数 p の見抜き方を「見る桁数・すること」の組で返す。 */
+function methodRows(p) {
+  if (p === 2) return [['一の位', '0, 2, 4, 6, 8 なら割れる。']];
+  if (p === 5) return [['一の位', '0, 5 なら割れる。']];
+  if (p === 3) {
+    return [
+      ['無視する', '0, 3, 6, 9 は最初から見ない。'],
+      ['2つで消す', '1, 4, 7 のどれかと、2, 5, 8 のどれかをペアにして消す。'],
+      ['3つで消す', '同じ数字が3つあれば消す。1, 4, 7 の仲間だけ、2, 5, 8 の仲間だけで3つでもよい。'],
+      ['判定', '全部消えたら割れる。1つでも残ったら割れない。'],
+    ];
+  }
+  const { cut, rest } = getMethod(p);
+  const multiples = Array.from({ length: Math.floor(99 / p) }, (_, i) => p * (i + 1));
+  const hundreds = `下2桁${rest.times > 0 ? 'に' : 'から'} ${signed(rest.times, '百の位')}。`;
+  return [
+    cut && ['4桁', `下3桁${cut.times > 0 ? 'に' : 'から'} ${signed(cut.times, '千の位')}。`],
+    !cut && rest.size === 2 && ['4桁', hundreds.replace('百の位', '上2桁')],
+    [cut || rest.size === 2 ? '3桁' : '3桁と4桁', rest.size === 1
+      ? `一の位を切り離し、残り${rest.times > 0 ? 'に' : 'から'} ${signed(rest.times, '一の位')}。`
+      : hundreds],
+    ['2桁', `${multiples.join(', ')} なら割れる。`],
+  ].filter(Boolean);
+}
+
+/** 区切った2つの数。かけ算する側をオレンジにして、式の中と色をそろえる。 */
+function renderStep({ from, size, times, high, low, value, scope }, prime) {
+  const isOnes = size === 1;
+  const lowName = { 1: '一の位', 2: '下2桁', 3: '下3桁' }[size];
+  const highName = { 1: '残り', 2: from < 1000 ? '百の位' : '上2桁', 3: '千の位' }[size];
+  const [base, part] = isOnes ? [high, low] : [low, high];
+  const others = scope.filter((p) => p !== prime && PRIMES.includes(p) === PRIMES.includes(prime));
+  return h('li', {},
+    h('div', { class: 'split' },
+      h('span', isOnes ? {} : { class: 'part' }, h('b', {}, String(high)), h('small', {}, highName)),
+      h('span', isOnes ? { class: 'part' } : {}, h('b', {}, String(low).padStart(size, '0')), h('small', {}, lowName))),
+    h('p', { class: 'equation' }, `${base} ${times > 0 ? '+' : '−'} `,
+      h('span', { class: 'part' }, String(part)),
+      Math.abs(times) === 1 ? null : [h('span', { class: 'times' }, '×'), String(Math.abs(times))],
+      ' = ', h('b', {}, minus(value))),
+    value < 0 ? h('p', { class: 'hint' }, `マイナスは外して、${-value} で考えます。`) : null,
+    others.length ? h('p', { class: 'hint' }, `この ${Math.abs(value)} は、${others.join(', ')} を調べるときにも使えます。`) : null);
+}
+
+/** 「縮めても割れるかどうかは変わらない」理由を、その数の計算で示す。 */
+function reasonFor({ from, size, times, high, low, value }, p) {
+  if (size > 1) {
+    const multiple = 10 ** size - times;
+    return `${from} − ${multiple}×${high} = ${minus(value)}。${multiple} は ${p}×${multiple / p} なので、引いても${p}で割れるかどうかは変わりません。`;
+  }
+  const multiple = Math.abs(10 * times - 1);
+  return `${from} ${times > 0 ? '+' : '−'} ${multiple}×${low} = ${minus(value * 10)}。${multiple} は ${p}×${multiple / p} なので、${p}で割れるかどうかは変わりません。一の位が0になるので、10で割って ${minus(value)} にします。`;
+}
+
+function reasons(check) {
+  const p = check.prime;
+  if (check.kind === 'ones') return [`10は${p}で割り切れるので、十の位から上は関係ありません。`];
+  if (check.kind === 'eliminate') {
+    return [
+      '3で割った余りは、各位の数字を足した数の余りと同じです。',
+      '0, 3, 6, 9 は余りが0、1, 4, 7 は余りが1、2, 5, 8 は余りが2です。余りの合計が3になる組は、消しても結果が変わりません。',
+    ];
+  }
+  return check.steps.length ? check.steps.map((s) => reasonFor(s, p)) : ['2桁なので、縮める必要はありません。'];
+}
+
+/** 3の消去法を、1手ごとの桁の状態で見せる。 */
+function renderElimination(check) {
+  const gone = new Set();
+  return check.steps.map((step) => {
+    step.removed.forEach((i) => gone.add(i));
+    return h('li', {},
+      h('div', { class: 'digits', 'aria-hidden': 'true' },
+        check.digits.map((d, i) => h(gone.has(i) ? 's' : 'span', {}, String(d)))),
+      h('p', {}, STEP_TEXT[step.kind](step.digits.join(', '))));
+  });
+}
+
+function finalText(check) {
+  const p = check.prime;
+  if (check.kind === 'ones') return `一の位は ${check.ones}。`;
+  if (check.kind === 'eliminate') return check.divisible ? '全部消えた。' : `${check.remaining.join(', ')} が残った。`;
+  if (check.final === 0) return '0になった。';
+  return check.divisible ? `${check.final} = ${p}×${check.final / p}。` : `${check.final} は${p}の倍数ではない。`;
+}
+
+const tip = { prime: 7, n: 0, divisible: false };
+
+/** 4桁の例を、割れる数と割れない数を交互に出す。 */
+function nextExample() {
+  const skip = PRIMES.includes(tip.prime) ? [] : BASIC_PRIMES;
+  const { yes, prime, rough } = getPools(4, [tip.prime], skip);
+  tip.divisible = !tip.divisible;
+  const pool = (tip.divisible ? yes[tip.prime] : [...prime, ...rough]).filter((n) => n !== tip.n);
+  tip.n = pool[Math.floor(Math.random() * pool.length)];
+}
+
+function renderLesson() {
+  const { prime, n } = tip;
+  const check = checkDivisibility(n, prime);
+  $('lesson-title').textContent = `${prime} の見抜き方`;
+  $('lesson-method').replaceChildren(...methodRows(prime).map(([when, what]) => h('div', {},
+    h('dt', {}, when), h('dd', {}, what))));
+  const steps = check.kind === 'eliminate' ? renderElimination(check) : (check.steps ?? []).map((s) => renderStep(s, prime));
+  $('lesson-example').textContent = `例: ${n}`;
+  $('lesson-result').replaceChildren(...[
+    steps.length ? h('ol', { class: 'steps' }, steps) : null,
+    h('p', { class: check.divisible ? 'answer hit' : 'answer' }, finalText(check),
+      h('strong', {}, `${n} は${prime}で${check.divisible ? '割れる' : '割れない'}`)),
+    h('p', { class: 'hint' }, factorText(n)),
+    h('details', {}, h('summary', {}, 'なぜこれでわかる?'), reasons(check).map((text) => h('p', {}, text))),
+  ].filter(Boolean));
+}
+
+function renderTipPrimes() {
+  const groups = { 'tips-basic': PRIMES, 'tips-advanced': ADVANCED_PRIMES.filter((p) => !PRIMES.includes(p)) };
+  for (const [id, primes] of Object.entries(groups)) {
+    $(id).replaceChildren(...primes.map((p) => choice(
+      { type: 'radio', name: 'tips-prime', value: p }, tip.prime === p, String(p),
+      () => {
+        tip.prime = p;
+        tip.divisible = false;
+        nextExample();
+        renderLesson();
+      },
+    )));
+  }
+}
+
+/** 入れた数を、2〜19の順番どおりに調べて見せる。 */
+function renderTry() {
   const input = $('tips-number');
   // 日本語キーボードの全角数字も受け付ける
   const text = input.value.normalize('NFKC').trim();
   const n = Number(text);
-  const valid = /^\d+$/.test(text) && n >= 10 && n <= 99999;
+  const valid = /^\d+$/.test(text) && n >= 10 && n <= 9999;
   input.setAttribute('aria-invalid', String(!valid));
-  $('tips-error').textContent = valid ? '' : '10から99999までの整数を入れてください。';
-  $('tips-result').replaceChildren(...(valid ? [
-    h('p', { class: 'factors' }, factorText(n)),
-    h('p', {}, verdictText(n, ALL_PRIMES)),
-    renderChecks(n, PRIMES),
-    h('details', {}, h('summary', {}, '上級の素数も調べる'),
-      renderChecks(n, ADVANCED_PRIMES.filter((p) => !PRIMES.includes(p)))),
-  ] : []));
-  return valid;
+  $('tips-error').textContent = valid ? '' : '10から9999までの整数を入れてください。';
+  if (!valid) {
+    input.focus();
+    return;
+  }
+  input.value = n;
+  const hit = BASIC_PRIMES.some((p) => n % p === 0);
+  const isPrime = factorize(n).length === 1;
+  $('tips-result').replaceChildren(...[
+    renderTrail(n, BASIC_PRIMES),
+    h('p', { class: hit ? 'answer hit' : 'answer' }, h('strong', {}, hit ? '答えは「ある」' : '答えは「ない」'), factorText(n)),
+    !hit && !isPrime ? h('details', {}, h('summary', {}, '上級の素数で調べる'),
+      renderTrail(n, ADVANCED_PRIMES.filter((p) => n % p === 0).slice(0, 1))) : null,
+  ].filter(Boolean));
+}
+
+function randomTry() {
+  const pools = getPools(4, BASIC_PRIMES);
+  // 2, 3, 5 ですぐ終わる数は避け、順番を最後のほうまでたどれる数を出す
+  const groups = [...[7, 11, 13, 17, 19].map((p) => pools.yes[p]), pools.prime, pools.rough];
+  const pool = groups[Math.floor(Math.random() * groups.length)];
+  $('tips-number').value = pool[Math.floor(Math.random() * pool.length)];
+  renderTry();
 }
 
 /** 23〜97どうしの積。4桁までなら、2〜19で割れない合成数はこれで全部。 */
@@ -500,7 +666,8 @@ function renderReset() {
 
 function levelSections(level) {
   const book = getBook(state, level);
-  const { digits, primes } = LEVELS[level];
+  const { primes } = LEVELS[level];
+  const digits = [...LEVELS[level].digits, OLD_DIGITS].filter((d) => d !== OLD_DIGITS || book.digits[d].n);
   if (!digits.some((d) => book.digits[d].n)) return [];
   const title = (text) => `${LEVEL_TEXT[level].name}: ${text}`;
   return [
@@ -539,7 +706,12 @@ $('preset-all').addEventListener('click', () => applyPreset(LEVELS[state.level].
 $('preset-none').addEventListener('click', () => applyPreset([]));
 $('tips-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (!renderTip()) $('tips-number').focus();
+  renderTry();
+});
+$('tips-random').addEventListener('click', randomTry);
+$('tips-example').addEventListener('click', () => {
+  nextExample();
+  renderLesson();
 });
 $('answer-no').addEventListener('click', () => answer(false));
 $('answer-yes').addEventListener('click', () => answer(true));
@@ -559,6 +731,9 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('hashchange', route);
 
-renderTip();
+renderTipPrimes();
+nextExample();
+renderLesson();
+renderTry();
 renderProducts();
 route();
