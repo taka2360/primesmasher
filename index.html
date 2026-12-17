@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>3秒で素因数を見抜く練習</title>
+  <meta name="description" content="19以下の素因数があるかを3秒以内に判断する、Prime Smash! 向けの非公式練習サイト。">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f6ee">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14181f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f7d21e'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='17' font-weight='700' text-anchor='middle' fill='%2314181f'%3E19%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="tabs" id="tabs" aria-label="メニュー">
+    <a href="#train">判定</a>
+    <a href="#drill">素数別</a>
+    <a href="#tips">見抜き方</a>
+    <a href="#records">記録</a>
+  </nav>
+
+  <main id="main">
+    <noscript><p class="notice">この練習サイトを使うには、JavaScriptを有効にしてください。</p></noscript>
+    <p class="notice" id="save-warning" hidden>このブラウザでは記録を保存できません。練習はこのまま続けられます。</p>
+
+    <section id="view-train" class="view" hidden>
+      <h1>19以下の素因数はある?</h1>
+      <p>2, 3, 5, 7, 11, 13, 17, 19 のどれかで割れるかを答えます。全20問です。</p>
+      <form id="train-form">
+        <fieldset><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
+        <p class="hint" id="lock-hint">5桁は、4桁を3秒設定でクリアすると使えます。</p>
+        <fieldset><legend>制限時間</legend><div class="choices" id="train-limit"></div></fieldset>
+        <p class="hint">3秒設定で18問以上正解するとクリアです。</p>
+        <button class="btn btn-primary btn-wide" type="submit">はじめる</button>
+      </form>
+    </section>
+
+    <section id="view-drill" class="view" hidden>
+      <h1>1つの素数だけ練習する</h1>
+      <p>選んだ素数で割れるかだけを答えます。2や5の倍数など、すぐわかる数は出ません。</p>
+      <form id="drill-form">
+        <fieldset><legend>素数</legend><div class="choices choices-3" id="drill-prime"></div></fieldset>
+        <fieldset><legend>桁数</legend><div class="choices choices-3" id="drill-digits"></div></fieldset>
+        <fieldset><legend>制限時間</legend><div class="choices" id="drill-limit"></div></fieldset>
+        <button class="btn btn-primary btn-wide" type="submit">はじめる</button>
+      </form>
+    </section>
+
+    <section id="view-tips" class="view" hidden>
+      <h1>見抜き方</h1>
+      <form id="tips-form" novalidate>
+        <label for="tips-number">数を入れると、計算の手順を表示します</label>
+        <div class="field">
+          <input id="tips-number" name="number" type="text" inputmode="numeric" autocomplete="off" maxlength="5" value="4199" aria-describedby="tips-error">
+          <button class="btn" type="submit">調べる</button>
+        </div>
+        <p class="error" id="tips-error" role="alert"></p>
+      </form>
+      <div id="tips-result" aria-live="polite"></div>
+
+      <h2>3の倍数は、足さずに消す</h2>
+      <ol class="rules">
+        <li>0, 3, 6, 9 は無視する。</li>
+        <li>同じ数字が3つあれば無視する。</li>
+        <li>1, 4, 7 のどれかと 2, 5, 8 のどれかを、ペアで消す。</li>
+        <li>1, 4, 7 の仲間だけで3つ、または 2, 5, 8 の仲間だけで3つそろったら消す。</li>
+      </ol>
+      <p>全部消えれば3の倍数です。4, 5, 6 のように連続する3つの数字も、まとめて消せます。</p>
+
+      <h2>4桁と5桁は、下3桁で区切る</h2>
+      <p>下3桁より上を a、下3桁を b とします。4199 なら a は 4、b は 199 です。</p>
+      <table>
+        <thead><tr><th scope="col">わかる素数</th><th scope="col">見る値</th><th scope="col">理由</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">7, 11, 13</th><td>b − a</td><td>1001 = 7×11×13</td></tr>
+          <tr><th scope="row">17</th><td>b − a×3</td><td>1003 = 17×59</td></tr>
+          <tr><th scope="row">19</th><td>b − a×7</td><td>1007 = 19×53</td></tr>
+        </tbody>
+      </table>
+      <p>出た値からわかるのは、左の列の素数だけです。4199 の 199 − 4 = 195 は5で割れますが、4199 は5で割れません。</p>
+
+      <h2>3桁は、さらに縮める</h2>
+      <table>
+        <thead><tr><th scope="col">素数</th><th scope="col">見る値</th><th scope="col">391 の場合</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">7</th><td>百の位×2 + 下2桁</td><td>6 + 91 = 97</td></tr>
+          <tr><th scope="row">11</th><td>百の位 + 一の位 − 十の位</td><td>3 + 1 − 9 = −5</td></tr>
+          <tr><th scope="row">13</th><td>一の位を取った数 + 一の位×4</td><td>39 + 4 = 43</td></tr>
+          <tr><th scope="row">17</th><td>一の位を取った数 − 一の位×5</td><td>39 − 5 = 34</td></tr>
+          <tr><th scope="row">19</th><td>一の位を取った数 + 一の位×2</td><td>39 + 2 = 41</td></tr>
+        </tbody>
+      </table>
+      <p>34 は17の倍数なので、391 は17で割れます。まだ3桁なら、同じ計算を繰り返します。負の数になったら符号は無視し、0になったら割り切れます。</p>
+
+      <h2>覚えておく2桁の倍数</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">7</th><td>77, 84, 91, 98(九九の続き)</td></tr>
+          <tr><th scope="row">13</th><td>26, 39, 52, 65, 78, 91</td></tr>
+          <tr><th scope="row">17</th><td>34, 51, 68, 85</td></tr>
+          <tr><th scope="row">19</th><td>38, 57, 76, 95</td></tr>
+        </tbody>
+      </table>
+
+      <h2>「ない」なら素数?</h2>
+      <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のように、19以下の素因数がない合成数もあります。</p>
+    </section>
+
+    <section id="view-records" class="view" hidden>
+      <h1>記録</h1>
+      <div id="records-body"></div>
+    </section>
+
+    <section id="view-play" class="view play" hidden aria-labelledby="play-title">
+      <header class="play-bar">
+        <div><h1 id="play-title"></h1><span id="play-count"></span></div>
+        <button class="btn-text" type="button" id="quit">やめる</button>
+      </header>
+      <div class="timer" id="timer" aria-hidden="true"><div id="timer-fill"></div></div>
+      <div class="stage">
+        <p class="number" id="number" tabindex="-1"></p>
+        <div id="feedback" aria-live="polite"></div>
+      </div>
+      <div class="actions" id="answer-actions">
+        <button class="btn btn-answer" type="button" id="answer-no"></button>
+        <button class="btn btn-answer" type="button" id="answer-yes"></button>
+      </div>
+      <div class="actions" id="next-actions" hidden>
+        <button class="btn btn-primary btn-answer" type="button" id="next"></button>
+      </div>
+    </section>
+
+    <section id="view-result" class="view" hidden>
+      <h1 id="result-title" tabindex="-1"></h1>
+      <div id="result-body"></div>
+      <div class="result-actions">
+        <button class="btn btn-primary btn-wide" type="button" id="again">新しい20問に挑戦</button>
+        <button class="btn btn-wide" type="button" id="retry">間違えた数だけもう一度</button>
+        <button class="btn-text" type="button" id="back">設定に戻る</button>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer"><p>個人が作った非公式の練習サイトです。Panasonic とは関係ありません。</p></footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
