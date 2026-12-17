@@ -350,9 +350,10 @@ function showResult() {
       h('div', {}, h('dt', {}, '正解'), h('dd', {}, String(correct), h('small', {}, ` / ${total}`))),
       h('div', {}, h('dt', {}, '平均回答時間'), h('dd', {}, average))),
     message && h('p', {}, message),
-    misses.length && h('h2', {}, '間違えた数'),
-    misses.length && h('ul', { class: 'misses' }, misses.map((r) => h('li', {},
-      factorText(r.n), r.ms === null ? h('span', {}, '時間切れ') : null))),
+    misses.length && h('section', { class: 'missed' },
+      h('h2', {}, '間違えた数'),
+      h('ul', { class: 'misses' }, misses.map((r) => h('li', {},
+        h('div', {}, factorText(r.n)), r.ms === null ? h('span', {}, '時間切れ') : null)))),
   ].filter(Boolean));
   $('retry').hidden = !misses.length;
   show('result');
@@ -387,14 +388,14 @@ function renderTip() {
 
 /* ---------- 記録 ---------- */
 
-function statsTable(head, rows) {
-  return h('table', { class: 'stats' },
+function statsSection(title, head, rows) {
+  return h('section', {}, h('h2', {}, title), h('table', { class: 'stats' },
     h('thead', {}, h('tr', {}, [head, '正解率', '正解', '平均時間'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, rows.map(([label, t]) => h('tr', {},
       h('th', { scope: 'row' }, label),
       h('td', {}, t.n ? `${Math.round((t.ok / t.n) * 100)}%` : '未回答'),
       h('td', {}, t.n ? `${t.ok} / ${t.n}` : ''),
-      h('td', {}, t.timed ? seconds(t.ms / t.timed) : '')))));
+      h('td', {}, t.timed ? seconds(t.ms / t.timed) : ''))))));
 }
 
 function renderReset() {
@@ -431,14 +432,10 @@ function renderRecords() {
   }
   $('records-body').replaceChildren(
     h('p', { class: 'hint' }, '平均時間に時間切れは含みません。間違い直しは記録しません。'),
-    h('h2', {}, '桁数ごと'),
-    statsTable('桁数', DIGITS.map((d) => [state.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, state.digits[d]])),
-    h('h2', {}, '「ある」の問題'),
-    statsTable('最小の素因数', SMALL_PRIMES.map((p) => [String(p), state.yes[p]])),
-    h('h2', {}, '「ない」の問題'),
-    statsTable('種類', [['素数', state.no.prime], ['23以上の合成数', state.no.rough]]),
-    h('h2', {}, '素数別の練習'),
-    statsTable('素数', DRILL_PRIMES.map((p) => [String(p), state.drill[p]])),
+    statsSection('桁数ごと', '桁数', DIGITS.map((d) => [state.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, state.digits[d]])),
+    statsSection('「ある」の問題', '最小の素因数', SMALL_PRIMES.map((p) => [String(p), state.yes[p]])),
+    statsSection('「ない」の問題', '種類', [['素数', state.no.prime], ['23以上の合成数', state.no.rough]]),
+    statsSection('素数別の練習', '素数', DRILL_PRIMES.map((p) => [String(p), state.drill[p]])),
     renderReset(),
   );
 }

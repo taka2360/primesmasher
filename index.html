@@ -49,6 +49,7 @@
 
     <section id="view-tips" class="view" hidden>
       <h1>見抜き方</h1>
+      <div class="tips-tool">
       <form id="tips-form" novalidate>
         <label for="tips-number">数を入れると、計算の手順を表示します</label>
         <div class="field">
@@ -58,7 +59,9 @@
         <p class="error" id="tips-error" role="alert"></p>
       </form>
       <div id="tips-result" aria-live="polite"></div>
+      </div>
 
+      <div class="tips-guide">
       <h2>3の倍数は、足さずに消す</h2>
       <ol class="rules">
         <li>0, 3, 6, 9 は無視する。</li>
@@ -105,6 +108,7 @@
 
       <h2>「ない」なら素数?</h2>
       <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のように、19以下の素因数がない合成数もあります。</p>
+      </div>
     </section>
 
     <section id="view-records" class="view" hidden>
