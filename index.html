@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>3秒で素因数を見抜く練習</title>
-  <meta name="description" content="19以下の素因数があるかを3秒以内に判断する、Prime Smash! 向けの非公式練習サイト。">
+  <meta name="description" content="選んだ素因数があるかを3秒以内に判断する、Prime Smash! 向けの非公式練習サイト。">
   <meta name="theme-color" content="#120f0d">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff8f3a'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='17' font-weight='700' text-anchor='middle' fill='%23120f0d'%3E19%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,8 +14,7 @@
 </head>
 <body>
   <nav class="tabs" id="tabs" aria-label="メニュー">
-    <a href="#train">判定</a>
-    <a href="#drill">素数別</a>
+    <a href="#train">練習</a>
     <a href="#tips">見抜き方</a>
     <a href="#records">記録</a>
   </nav>
@@ -25,25 +24,28 @@
     <p class="notice" id="save-warning" hidden>このブラウザでは記録を保存できません。練習はこのまま続けられます。</p>
 
     <section id="view-train" class="view" hidden>
-      <h1>19以下の素因数はある?</h1>
-      <p>2, 3, 5, 7, 11, 13, 17, 19 のどれかで割れるかを答えます。全20問です。</p>
+      <div class="intro">
+        <h1>選んだ素因数はある?</h1>
+        <p>選んだ素数のどれかで割り切れるかを答えます。全20問です。</p>
+      </div>
       <form id="train-form">
+        <fieldset>
+          <legend>素数</legend>
+          <div class="presets">
+            <button class="btn-text" type="button" id="preset-basic">19まで</button>
+            <button class="btn-text" type="button" id="preset-all">全部選ぶ</button>
+            <button class="btn-text" type="button" id="preset-none">全部外す</button>
+          </div>
+          <div class="choices choices-primes" id="train-primes"></div>
+        </fieldset>
+        <p class="hint">37, 53, 59 は、ほかの素数と同じ計算でついでにわかります。</p>
         <fieldset><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
-        <p class="hint" id="lock-hint">5桁は、4桁を3秒設定でクリアすると使えます。</p>
         <fieldset><legend>制限時間</legend><div class="choices" id="train-limit"></div></fieldset>
-        <p class="hint">3秒設定で18問以上正解するとクリアです。</p>
-        <button class="btn btn-primary btn-wide" type="submit">はじめる</button>
-      </form>
-    </section>
-
-    <section id="view-drill" class="view" hidden>
-      <h1>1つの素数だけ練習する</h1>
-      <p>選んだ素数で割れるかだけを答えます。2や5の倍数など、すぐわかる数は出ません。</p>
-      <form id="drill-form">
-        <fieldset><legend>素数</legend><div class="choices choices-3" id="drill-prime"></div></fieldset>
-        <fieldset><legend>桁数</legend><div class="choices choices-3" id="drill-digits"></div></fieldset>
-        <fieldset><legend>制限時間</legend><div class="choices" id="drill-limit"></div></fieldset>
-        <button class="btn btn-primary btn-wide" type="submit">はじめる</button>
+        <p class="hint">19までを全部選び、3秒設定で18問以上正解するとクリアです。</p>
+        <div class="start">
+          <p class="error" id="train-error" role="status"></p>
+          <button class="btn btn-primary btn-wide" type="submit" id="start">はじめる</button>
+        </div>
       </form>
     </section>
 
@@ -77,11 +79,12 @@
         <thead><tr><th scope="col">わかる素数</th><th scope="col">見る値</th><th scope="col">理由</th></tr></thead>
         <tbody>
           <tr><th scope="row">7, 11, 13</th><td>b − a</td><td>1001 = 7×11×13</td></tr>
-          <tr><th scope="row">17</th><td>b − a×3</td><td>1003 = 17×59</td></tr>
-          <tr><th scope="row">19</th><td>b − a×7</td><td>1007 = 19×53</td></tr>
+          <tr><th scope="row">17, 59</th><td>b − a×3</td><td>1003 = 17×59</td></tr>
+          <tr><th scope="row">19, 53</th><td>b − a×7</td><td>1007 = 19×53</td></tr>
+          <tr><th scope="row">3, 37</th><td>b + a</td><td>999 = 27×37</td></tr>
         </tbody>
       </table>
-      <p>出た値からわかるのは、左の列の素数だけです。4199 の 199 − 4 = 195 は5で割れますが、4199 は5で割れません。</p>
+      <p>17 と 59、19 と 53 は同じ値を使うので、1回の計算で両方を調べられます。出た値からわかるのは、左の列の素数だけです。4199 の 199 − 4 = 195 は5で割れますが、4199 は5で割れません。</p>
 
       <h2>3桁は、さらに縮める</h2>
       <table>
@@ -92,6 +95,9 @@
           <tr><th scope="row">13</th><td>一の位を取った数 + 一の位×4</td><td>39 + 4 = 43</td></tr>
           <tr><th scope="row">17</th><td>一の位を取った数 − 一の位×5</td><td>39 − 5 = 34</td></tr>
           <tr><th scope="row">19</th><td>一の位を取った数 + 一の位×2</td><td>39 + 2 = 41</td></tr>
+          <tr><th scope="row">37</th><td>下2桁 − 百の位×11</td><td>91 − 33 = 58</td></tr>
+          <tr><th scope="row">53</th><td>下2桁 − 百の位×6</td><td>91 − 18 = 73</td></tr>
+          <tr><th scope="row">59</th><td>一の位を取った数 + 一の位×6</td><td>39 + 6 = 45</td></tr>
         </tbody>
       </table>
       <p>34 は17の倍数なので、391 は17で割れます。まだ3桁なら、同じ計算を繰り返します。負の数になったら符号は無視し、0になったら割り切れます。</p>
@@ -103,10 +109,11 @@
           <tr><th scope="row">13</th><td>26, 39, 52, 65, 78, 91</td></tr>
           <tr><th scope="row">17</th><td>34, 51, 68, 85</td></tr>
           <tr><th scope="row">19</th><td>38, 57, 76, 95</td></tr>
+          <tr><th scope="row">37</th><td>74</td></tr>
         </tbody>
       </table>
 
-      <h2>「ない」なら素数?</h2>
+      <h2>2〜19で割れなければ素数?</h2>
       <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のように、19以下の素因数がない合成数もあります。</p>
       </div>
     </section>
@@ -127,8 +134,8 @@
       </div>
       <div id="feedback" aria-live="polite"></div>
       <div class="actions" id="answer-actions">
-        <button class="btn btn-answer" type="button" id="answer-no"></button>
-        <button class="btn btn-answer" type="button" id="answer-yes"></button>
+        <button class="btn btn-answer" type="button" id="answer-no">ない</button>
+        <button class="btn btn-answer" type="button" id="answer-yes">ある</button>
       </div>
       <div class="actions" id="next-actions" hidden>
         <button class="btn btn-primary btn-answer" type="button" id="next"></button>

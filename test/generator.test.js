@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify } from '../js/math.js';
-import { DRILL_PRIMES, generateDrillSet, generateJudgeSet, getPools, replaceQuestion, weaknessWeight } from '../js/generator.js';
+import { BASIC_PRIMES, PRIMES, factorize } from '../js/math.js';
+import { MAX_FACTOR, canGenerate, generateSet, getPools, replaceQuestion, weaknessWeight } from '../js/generator.js';
 
 function seeded(seed) {
   let s = seed;
@@ -13,59 +13,79 @@ function seeded(seed) {
   };
 }
 
-function verifyJudge(set, digits) {
-  assert.equal(set.length, 20);
-  assert.equal(new Set(set.map((q) => q.n)).size, 20);
-  assert.equal(set.filter((q) => q.answer).length, 10);
-  let rough = 0;
-  let hard = 0;
-  for (const { n, answer } of set) {
-    assert.equal(String(n).length, digits);
-    assert.ok(n > 19 || !classify(n).isPrime);
-    const c = classify(n);
-    assert.equal(answer, c.hasSmall);
-    if (!c.hasSmall && !c.isPrime) rough++;
-    if (c.smallest >= 7) hard++;
+function verify(set, digits, primes) {
+  const label = `${digits}桁 ${primes}`;
+  assert.equal(set.length, 20, label);
+  assert.equal(new Set(set.map((q) => q.n)).size, 20, label);
+  assert.equal(set.filter((q) => q.answer).length, 10, label);
+  for (const { n, answer, group } of set) {
+    const factors = factorize(n);
+    assert.equal(String(n).length, digits, label);
+    assert.ok(!primes.includes(n), label);
+    assert.ok(factors.length === 1 || factors.at(-1) <= MAX_FACTOR, `${label}: ${n}`);
+    assert.equal(answer, primes.some((p) => n % p === 0), `${label}: ${n}`);
+    if (answer) assert.equal(group, primes.find((p) => n % p === 0));
+    else assert.equal(group, factors.length === 1 ? 'prime' : 'rough');
   }
-  if (digits === 2) assert.ok(rough === 0 && hard === 3);
-  else assert.equal(hard, 8);
-  if (digits === 3) assert.ok(rough <= 1);
-  if (digits >= 4) assert.equal(rough, 2);
 }
 
-const extreme = {
-  19: { n: 1000, ok: 0 },
-  ...Object.fromEntries([2, 3, 5, 7, 11, 13, 17].map((p) => [p, { n: 1000, ok: 1000 }])),
-};
+const extreme = Object.fromEntries(PRIMES.map((p) => [p, { n: 1000, ok: p === 19 ? 0 : 1000 }]));
+const push = (recent, set) => [...recent, ...set.map((q) => q.n)].slice(-100);
 
-test('2〜5桁の判定セットが常に条件を満たす', () => {
-  for (const digits of [2, 3, 4, 5]) {
-    const rng = seeded(digits);
-    let recent = [];
-    for (let i = 0; i < 300; i++) {
-      const set = generateJudgeSet({ digits, recent, stats: i % 2 ? extreme : {}, rng });
-      verifyJudge(set, digits);
-      recent = [...recent, ...set.map((q) => q.n)].slice(-100);
+test('基本の8個と全11個で、2〜5桁のセットが常に条件を満たす', () => {
+  for (const primes of [BASIC_PRIMES, PRIMES]) {
+    for (const digits of [2, 3, 4, 5]) {
+      const rng = seeded(digits);
+      let recent = [];
+      for (let i = 0; i < 150; i++) {
+        const set = generateSet({ digits, primes, recent, stats: i % 2 ? extreme : {}, rng });
+        verify(set, digits, primes);
+        const hard = set.filter((q) => q.answer && q.group >= 7).length;
+        assert.equal(hard, digits === 2 ? 3 : 8);
+        if (digits >= 4 && primes === BASIC_PRIMES) assert.ok(set.filter((q) => q.group === 'rough').length >= 2);
+        recent = push(recent, set);
+      }
     }
   }
+});
+
+test('素数のあらゆる組み合わせで、出題できるか事前に断るかのどちらか', () => {
+  for (const digits of [2, 3, 4]) {
+    for (let bits = 0; bits < 2 ** PRIMES.length; bits++) {
+      const primes = PRIMES.filter((_, i) => bits & (1 << i));
+      if (canGenerate(digits, primes)) verify(generateSet({ digits, primes, rng: seeded(bits) }), digits, primes);
+      else if (digits > 2) assert.equal(primes.length, 0, `${digits}桁 ${primes}`);
+    }
+  }
+  for (const p of PRIMES) verify(generateSet({ digits: 5, primes: [p], rng: seeded(p) }), 5, [p]);
+  assert.equal(canGenerate(2, [19]), false);
+  assert.equal(canGenerate(2, [7]), true);
+});
+
+test('選んでいない2, 3, 5の倍数は、両側とも出さない', () => {
+  for (const { n } of generateSet({ digits: 4, primes: [7, 59], rng: seeded(3) })) assert.ok(n % 2 && n % 3 && n % 5);
+  for (const { n } of generateSet({ digits: 4, primes: [3], rng: seeded(3) })) assert.ok(n % 2 && n % 5);
 });
 
 test('全候補が出題済みでも破綻せず、古い数から使う', () => {
   for (const digits of [2, 3]) {
     const all = Array.from({ length: 9 * 10 ** (digits - 1) }, (_, i) => 10 ** (digits - 1) + i);
-    verifyJudge(generateJudgeSet({ digits, recent: all, stats: extreme, rng: seeded(1) }), digits);
+    const set = generateSet({ digits, primes: BASIC_PRIMES, recent: all, stats: extreme, rng: seeded(1) });
+    verify(set, digits, BASIC_PRIMES);
+    if (digits === 2) {
+      const no = set.filter((q) => !q.answer).map((q) => q.n).sort((a, b) => a - b);
+      assert.deepEqual(no, getPools(2, BASIC_PRIMES).prime.slice(0, 10));
+    }
   }
-  const set = generateJudgeSet({ digits: 2, recent: Array.from({ length: 90 }, (_, i) => 10 + i), rng: seeded(2) });
-  assert.deepEqual(set.filter((q) => !q.answer).map((q) => q.n).sort((a, b) => a - b), getPools(2).prime.slice(0, 10));
 });
 
-test('4桁では直近100問の数を避ける', () => {
+test('4桁の基本8個では、直近100問の数を避ける', () => {
   const rng = seeded(9);
   let recent = [];
   for (let i = 0; i < 200; i++) {
-    const set = generateJudgeSet({ digits: 4, recent, rng });
+    const set = generateSet({ digits: 4, primes: BASIC_PRIMES, recent, rng });
     assert.ok(set.every((q) => !recent.includes(q.n)));
-    recent = [...recent, ...set.map((q) => q.n)].slice(-100);
+    recent = push(recent, set);
   }
 });
 
@@ -75,33 +95,13 @@ test('苦手の重みは平滑化され、下限がある', () => {
   assert.ok(weaknessWeight({ n: 10, ok: 2 }) > weaknessWeight({ n: 10, ok: 5 }));
 });
 
-test('ドリルは両側とも同じ条件で選ぶ', () => {
-  for (const digits of [3, 4, 5]) {
-    for (const prime of DRILL_PRIMES) {
-      const rng = seeded(prime);
-      let recent = [];
-      for (let i = 0; i < 30; i++) {
-        const set = generateDrillSet({ digits, prime, recent, rng });
-        assert.equal(new Set(set.map((q) => q.n)).size, 20);
-        assert.equal(set.filter((q) => q.answer).length, 10);
-        for (const { n, answer } of set) {
-          assert.equal(answer, n % prime === 0);
-          assert.ok(n % 2 && n % 5 && (prime === 3 || n % 3));
-        }
-        recent = [...recent, ...set.map((q) => q.n)].slice(-100);
-      }
-    }
-  }
-});
-
 test('差し替え問題は答えが同じで、セット内と重複しない', () => {
-  for (const digits of [2, 3, 4, 5]) {
-    const questions = generateJudgeSet({ digits, rng: seeded(5) });
-    for (const question of questions) {
-      const next = replaceQuestion({ question, questions, digits, rng: seeded(6) });
-      assert.equal(next.answer, question.answer);
-      assert.equal(next.answer, classify(next.n).hasSmall);
+  for (const [digits, primes] of [[2, BASIC_PRIMES], [3, BASIC_PRIMES], [4, PRIMES], [5, [59]]]) {
+    const questions = generateSet({ digits, primes, rng: seeded(5) });
+    questions.forEach((question, i) => {
+      const next = replaceQuestion({ question, questions, digits, primes, rng: seeded(6) });
       assert.ok(!questions.some((q) => q.n === next.n));
-    }
+      verify(questions.with(i, next), digits, primes);
+    });
   }
 });

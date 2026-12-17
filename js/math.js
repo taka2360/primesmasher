@@ -1,4 +1,7 @@
-export const SMALL_PRIMES = [2, 3, 5, 7, 11, 13, 17, 19];
+export const BASIC_PRIMES = [2, 3, 5, 7, 11, 13, 17, 19];
+/** 基本の素数と同じ「下3桁で区切る」計算で、ついでにわかる素数。 */
+export const BONUS_PRIMES = [37, 53, 59];
+export const PRIMES = [...BASIC_PRIMES, ...BONUS_PRIMES];
 
 export function factorize(n) {
   const factors = [];
@@ -11,18 +14,6 @@ export function factorize(n) {
   }
   if (rest > 1) factors.push(rest);
   return factors;
-}
-
-export function classify(n) {
-  const factors = factorize(n);
-  const smallest = factors[0];
-  const hasSmall = smallest <= 19;
-  return {
-    factors,
-    hasSmall,
-    smallest: hasSmall ? smallest : null,
-    isPrime: factors.length === 1,
-  };
 }
 
 /**
@@ -57,14 +48,14 @@ export function eliminateForThree(n) {
   return { digits, steps, remaining, divisible: remaining.length === 0 };
 }
 
-// 1000a + b を縮める。1001 = 7×11×13、1003 = 17×59、1007 = 19×53。
-const THOUSANDS = {
-  7: { times: 1, scope: [7, 11, 13] },
-  11: { times: 1, scope: [7, 11, 13] },
-  13: { times: 1, scope: [7, 11, 13] },
-  17: { times: 3, scope: [17] },
-  19: { times: 7, scope: [19] },
-};
+// 1000a + b を b + a×times に縮める。
+// 999 = 27×37、1001 = 7×11×13、1003 = 17×59、1007 = 19×53。
+const CUTS = [
+  { times: 1, scope: [3, 37] },
+  { times: -1, scope: [7, 11, 13] },
+  { times: -3, scope: [17, 59] },
+  { times: -7, scope: [19, 53] },
+];
 
 function reduceHundreds(v, p) {
   const tens = Math.floor(v / 10);
@@ -85,6 +76,14 @@ function reduceHundreds(v, p) {
       return { expr: `${tens} − ${one}×5`, value: tens - one * 5 };
     case 19:
       return { expr: `${tens} + ${one}×2`, value: tens + one * 2 };
+    case 37:
+    case 53: {
+      const h = Math.floor(v / 100);
+      const times = p === 37 ? 11 : 6;
+      return { expr: `${v % 100} − ${h}×${times}`, value: (v % 100) - h * times };
+    }
+    case 59:
+      return { expr: `${tens} + ${one}×6`, value: tens + one * 6 };
     default:
       throw new RangeError(`unsupported prime: ${p}`);
   }
@@ -105,9 +104,10 @@ export function checkDivisibility(n, p) {
   if (value >= 1000) {
     const a = Math.floor(value / 1000);
     const b = value % 1000;
-    const { times, scope } = THOUSANDS[p];
-    const next = b - a * times;
-    steps.push({ expr: times === 1 ? `${b} − ${a}` : `${b} − ${a}×${times}`, value: next, scope });
+    const { times, scope } = CUTS.find((cut) => cut.scope.includes(p));
+    const next = b + a * times;
+    const product = Math.abs(times) === 1 ? a : `${a}×${Math.abs(times)}`;
+    steps.push({ expr: `${b} ${times > 0 ? '+' : '−'} ${product}`, value: next, scope });
     value = Math.abs(next);
   }
   while (value >= 100) {

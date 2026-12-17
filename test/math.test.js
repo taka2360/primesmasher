@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SMALL_PRIMES, checkDivisibility, classify, eliminateForThree, factorize } from '../js/math.js';
+import { PRIMES, checkDivisibility, eliminateForThree, factorize } from '../js/math.js';
 
 const MAX = 99999;
 const composite = new Uint8Array(MAX + 1);
@@ -18,7 +18,7 @@ test('全数で素因数の積が元に戻り、各因数が素数', () => {
 
 test('全数で見抜き方の結論が割り算と一致し、有限回で終わる', () => {
   for (let n = 10; n <= MAX; n++) {
-    for (const p of SMALL_PRIMES) {
+    for (const p of PRIMES) {
       const c = checkDivisibility(n, p);
       if (c.divisible !== (n % p === 0)) assert.fail(`${n} / ${p}`);
       if (c.kind === 'reduce') {
@@ -34,7 +34,7 @@ test('全数で見抜き方の結論が割り算と一致し、有限回で終�
 
 test('式の文字列を計算すると表示値になる', () => {
   for (let n = 10; n <= MAX; n += 7) {
-    for (const p of [7, 11, 13, 17, 19]) {
+    for (const p of PRIMES.slice(3)) {
       for (const { expr, value } of checkDivisibility(n, p).steps) {
         const total = expr.replaceAll('−', '+ -').split('+').reduce((sum, term) => {
           const compact = term.replaceAll(' ', '');
@@ -53,9 +53,11 @@ test('3の消去法の例', () => {
   assert.equal(eliminateForThree(12).steps[0].kind, 'pair');
 });
 
-test('4199 と 2021 の分類と解説', () => {
+test('4199 の解説と、ついでにわかる素数の範囲', () => {
   const c = checkDivisibility(4199, 13);
   assert.deepEqual(c.steps.map((s) => s.value), [195, 39]);
   assert.deepEqual(c.steps[0].scope, [7, 11, 13]);
-  assert.deepEqual(classify(2021), { factors: [43, 47], hasSmall: false, smallest: null, isPrime: false });
+  assert.deepEqual(checkDivisibility(4199, 59).steps[0], checkDivisibility(4199, 17).steps[0]);
+  assert.deepEqual(checkDivisibility(4199, 53).steps[0], checkDivisibility(4199, 19).steps[0]);
+  assert.deepEqual(checkDivisibility(4199, 37).steps[0], { expr: '199 + 4', value: 203, scope: [3, 37] });
 });

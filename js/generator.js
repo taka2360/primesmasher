@@ -1,44 +1,64 @@
-import { SMALL_PRIMES, classify } from './math.js';
+import { factorize } from './math.js';
 
 export const SET_SIZE = 20;
-export const DRILL_PRIMES = [3, 7, 11, 13, 17, 19];
+/** ゲームに出る合成数は、素因数がすべて100未満とみなす。 */
+export const MAX_FACTOR = 97;
 const HALF = SET_SIZE / 2;
 const EASY = [2, 3, 5];
-const HARD = [7, 11, 13, 17, 19];
+const EASY_COUNT = 2;
 
-const poolCache = new Map();
+const baseCache = new Map();
 
-/** 桁ごとの候補を、最小素因数・素数・23以上だけの合成数に分けて返す。 */
-export function getPools(digits) {
-  if (poolCache.has(digits)) return poolCache.get(digits);
-  const pools = { yes: Object.fromEntries(SMALL_PRIMES.map((p) => [p, []])), prime: [], rough: [] };
-  for (let n = 10 ** (digits - 1); n < 10 ** digits; n++) {
-    const c = classify(n);
-    if (c.isPrime) {
-      if (n > 19) pools.prime.push(n);
-    } else if (c.hasSmall) {
-      pools.yes[c.smallest].push(n);
-    } else {
-      pools.rough.push(n);
+/** その桁で出題できる数(素数と、素因数がすべて MAX_FACTOR 以下の合成数)。 */
+function getBase(digits) {
+  if (!baseCache.has(digits)) {
+    const base = [];
+    for (let n = 10 ** (digits - 1); n < 10 ** digits; n++) {
+      const factors = factorize(n);
+      const isPrime = factors.length === 1;
+      if (isPrime || factors[factors.length - 1] <= MAX_FACTOR) base.push({ n, isPrime });
     }
+    baseCache.set(digits, base);
   }
-  poolCache.set(digits, pools);
-  return pools;
+  return baseCache.get(digits);
 }
 
-const drillCache = new Map();
-
-/** 割れる側も割れない側も同じ条件で選び、2や5の倍数かどうかで見抜けないようにする。 */
-export function getDrillPools(digits, prime) {
-  const key = `${digits}:${prime}`;
-  if (drillCache.has(key)) return drillCache.get(key);
-  const pools = { yes: [], no: [] };
-  for (let n = 10 ** (digits - 1); n < 10 ** digits; n++) {
-    if (n % 2 === 0 || n % 5 === 0 || (prime !== 3 && n % 3 === 0)) continue;
-    pools[n % prime === 0 ? 'yes' : 'no'].push(n);
+function buildPools(digits, primes, excluded) {
+  const yes = Object.fromEntries(primes.map((p) => [p, []]));
+  const prime = [];
+  const rough = [];
+  for (const { n, isPrime } of getBase(digits)) {
+    if (primes.includes(n) || excluded.some((p) => n % p === 0)) continue;
+    const hit = primes.find((p) => n % p === 0);
+    if (hit) yes[hit].push(n);
+    else (isPrime ? prime : rough).push(n);
   }
-  drillCache.set(key, pools);
-  return pools;
+  return { yes, prime, rough };
+}
+
+const countYes = (pools) => Object.values(pools.yes).reduce((sum, pool) => sum + pool.length, 0);
+
+let lastPools = { key: '' };
+
+/**
+ * 候補を、選んだ素数のうち最小の約数ごと・素数・どれでも割れない合成数に分ける。
+ * 2, 3, 5 を選んでいないときは、その倍数を「ある」「ない」の両側から除く。
+ * 片側だけ除くと偶奇で見抜けてしまう。候補が足りないときだけ両側とも除かない。
+ */
+export function getPools(digits, primes) {
+  const sorted = [...primes].sort((a, b) => a - b);
+  const key = `${digits}:${sorted}`;
+  if (lastPools.key === key) return lastPools;
+  const excluded = EASY.filter((p) => !sorted.includes(p));
+  let pools = buildPools(digits, sorted, excluded);
+  const relaxed = excluded.length > 0 && countYes(pools) < HALF;
+  if (relaxed) pools = buildPools(digits, sorted, []);
+  lastPools = { key, relaxed, ...pools };
+  return lastPools;
+}
+
+export function canGenerate(digits, primes) {
+  return primes.length > 0 && countYes(getPools(digits, primes)) >= HALF;
 }
 
 /** 苦手な素数ほど重くする。記録がなければ全素数が同じ重み。 */
@@ -58,21 +78,16 @@ function pickWeighted(items, weightOf, rng) {
 /** 出題履歴(古い順)を避けて選ぶ。避けられなければ最も古く出た数を使う。 */
 function createPicker(recent, used, rng) {
   const lastSeen = new Map(recent.map((n, i) => [n, i]));
-  const unused = (pool) => pool.filter((n) => !used.has(n));
-  const fresh = (pool) => pool.filter((n) => !used.has(n) && !lastSeen.has(n));
   return {
     hasUnused: (pool) => pool.some((n) => !used.has(n)),
     hasFresh: (pool) => pool.some((n) => !used.has(n) && !lastSeen.has(n)),
     take(pool) {
-      const candidates = fresh(pool);
-      let n;
-      if (candidates.length) {
-        n = candidates[Math.floor(rng() * candidates.length)];
-      } else {
-        const rest = unused(pool);
-        if (!rest.length) return null;
-        n = rest.reduce((old, x) => (lastSeen.get(x) < lastSeen.get(old) ? x : old));
-      }
+      const unused = pool.filter((n) => !used.has(n));
+      if (!unused.length) return null;
+      const fresh = unused.filter((n) => !lastSeen.has(n));
+      const n = fresh.length
+        ? fresh[Math.floor(rng() * fresh.length)]
+        : unused.reduce((old, x) => (lastSeen.get(x) < lastSeen.get(old) ? x : old));
       used.add(n);
       return n;
     },
@@ -87,60 +102,51 @@ function shuffle(items, rng) {
   return items;
 }
 
-export function generateJudgeSet({ digits, stats = {}, recent = [], rng = Math.random }) {
-  const pools = getPools(digits);
-  const picker = createPicker(recent, new Set(), rng);
-  const numbers = [];
+/** 「ない」側に混ぜる合成数の数。候補の比率に合わせ、十分あれば最低2問は出す。 */
+function roughCount({ rough, prime, relaxed }, rng) {
+  const expected = (HALF * rough.length) / (rough.length + prime.length);
+  const rounded = Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
+  return Math.min(Math.max(rounded, rough.length >= 100 ? 2 : 0), relaxed ? 8 : 5, rough.length);
+}
 
-  const takeYes = (primes) => {
-    const open = primes.filter((p) => picker.hasUnused(pools.yes[p]));
+export function generateSet({ digits, primes, stats = {}, recent = [], rng = Math.random }) {
+  if (!canGenerate(digits, primes)) throw new RangeError('出題できる数が足りません');
+  const pools = getPools(digits, primes);
+  const picker = createPicker(recent, new Set(), rng);
+  const easy = primes.filter((p) => EASY.includes(p));
+  const hard = primes.filter((p) => !EASY.includes(p));
+  const questions = [];
+
+  const takeYes = (group) => {
+    const open = group.filter((p) => picker.hasUnused(pools.yes[p]));
     if (!open.length) return false;
     const unseen = open.filter((p) => picker.hasFresh(pools.yes[p]));
     const p = pickWeighted(unseen.length ? unseen : open, (q) => weaknessWeight(stats[q]), rng);
-    numbers.push(picker.take(pools.yes[p]));
+    questions.push({ n: picker.take(pools.yes[p]), answer: true, group: p });
     return true;
   };
+  const hardCount = easy.length ? HALF - EASY_COUNT : HALF;
   for (let i = 0; i < HALF; i++) {
-    if (i < 8 && takeYes(HARD)) continue;
-    takeYes(EASY);
+    const order = i < hardCount ? [hard, easy] : [easy, hard];
+    if (!takeYes(order[0])) takeYes(order[1]);
   }
 
-  let roughCount = 0;
-  if (digits === 3) roughCount = rng() < 0.5 ? 1 : 0;
-  else if (digits >= 4) roughCount = 2;
+  const roughs = roughCount(pools, rng);
   for (let i = 0; i < HALF; i++) {
-    numbers.push(picker.take(i < roughCount ? pools.rough : pools.prime));
-  }
-  return shuffle(numbers.map((n) => ({ n, answer: classify(n).hasSmall })), rng);
-}
-
-export function generateDrillSet({ digits, prime, recent = [], rng = Math.random }) {
-  const pools = getDrillPools(digits, prime);
-  const picker = createPicker(recent, new Set(), rng);
-  const questions = [];
-  for (let i = 0; i < HALF; i++) {
-    questions.push({ n: picker.take(pools.yes), answer: true });
-    questions.push({ n: picker.take(pools.no), answer: false });
+    const group = i < roughs ? 'rough' : 'prime';
+    questions.push({ n: picker.take(pools[group]), answer: false, group });
   }
   return shuffle(questions, rng);
 }
 
-/** 中断した問題の代わりに、同じ種類でセット内にない数を出す。 */
-export function replaceQuestion({ question, questions, digits, prime = null, recent = [], rng = Math.random }) {
+/** 中断した問題の代わりに、答えが同じでセット内にない数を出す。なるべく同じ種類から選ぶ。 */
+export function replaceQuestion({ question, questions, digits, primes, recent = [], rng = Math.random }) {
+  const pools = getPools(digits, primes);
   const picker = createPicker(recent, new Set(questions.map((q) => q.n)), rng);
-  let candidates;
-  if (prime) {
-    candidates = [getDrillPools(digits, prime)[question.answer ? 'yes' : 'no']];
-  } else {
-    const pools = getPools(digits);
-    const c = classify(question.n);
-    candidates = c.hasSmall
-      ? [pools.yes[c.smallest], ...EASY.map((p) => pools.yes[p])]
-      : [c.isPrime ? pools.prime : pools.rough, pools.prime];
-  }
-  for (const pool of candidates) {
-    const n = picker.take(pool);
-    if (n !== null) return { n, answer: question.answer };
+  const groups = question.answer ? { ...pools.yes } : { prime: pools.prime, rough: pools.rough };
+  for (const group of [question.group, ...Object.keys(groups)]) {
+    const n = picker.take(groups[group]);
+    if (n !== null) return { n, answer: question.answer, group: question.answer ? Number(group) : group };
   }
   return question;
 }

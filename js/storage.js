@@ -1,5 +1,5 @@
-import { SMALL_PRIMES, classify } from './math.js';
-import { DRILL_PRIMES, SET_SIZE } from './generator.js';
+import { BASIC_PRIMES, PRIMES } from './math.js';
+import { SET_SIZE } from './generator.js';
 
 export const STORAGE_KEY = 'primesmash-trainer:v1';
 export const DIGITS = [2, 3, 4, 5];
@@ -7,6 +7,8 @@ export const LIMITS = [0, 10, 5, 3];
 export const CLEAR_LIMIT = 3;
 export const CLEAR_SCORE = 18;
 const RECENT_SIZE = 100;
+// 以前の「素数別」練習の対象。新しい記録は増えないが、残っている成績は表示する。
+export const OLD_DRILL_PRIMES = [3, 7, 11, 13, 17, 19];
 
 const tally = () => ({ n: 0, ok: 0, timed: 0, ms: 0 });
 const tallies = (keys) => Object.fromEntries(keys.map((k) => [k, tally()]));
@@ -15,11 +17,11 @@ export function createState() {
   return {
     cleared: Object.fromEntries(DIGITS.map((d) => [d, false])),
     digits: tallies(DIGITS),
-    yes: tallies(SMALL_PRIMES),
+    yes: tallies(PRIMES),
     no: tallies(['prime', 'rough']),
-    drill: tallies(DRILL_PRIMES),
+    drill: tallies(OLD_DRILL_PRIMES),
     recent: Object.fromEntries(DIGITS.map((d) => [d, []])),
-    settings: { digits: 2, limit: 10, drillDigits: 3, drillLimit: 10, drillPrime: 7 },
+    settings: { digits: 2, limit: 10, primes: [...BASIC_PRIMES] },
   };
 }
 
@@ -45,14 +47,9 @@ export function restoreState(saved) {
     if (Array.isArray(recent)) state.recent[d] = recent.filter(isCount).slice(-RECENT_SIZE);
   }
   const s = saved.settings ?? {};
-  const keep = (key, allowed) => {
-    if (allowed.includes(s[key])) state.settings[key] = s[key];
-  };
-  keep('digits', DIGITS);
-  keep('limit', LIMITS);
-  keep('drillDigits', [3, 4, 5]);
-  keep('drillLimit', LIMITS);
-  keep('drillPrime', DRILL_PRIMES);
+  if (DIGITS.includes(s.digits)) state.settings.digits = s.digits;
+  if (LIMITS.includes(s.limit)) state.settings.limit = s.limit;
+  if (Array.isArray(s.primes)) state.settings.primes = PRIMES.filter((p) => s.primes.includes(p));
   return state;
 }
 
@@ -74,43 +71,31 @@ export function saveState(storage, state) {
   }
 }
 
-export function isUnlocked(state, digits, debugUnlock = false) {
-  return digits < 5 || state.cleared[4] || debugUnlock;
-}
-
 export function rememberNumber(state, digits, n) {
   state.recent[digits] = [...state.recent[digits].filter((x) => x !== n), n].slice(-RECENT_SIZE);
 }
 
-/** ms は回答時間。時間切れは null で、平均時間には含めない。 */
-export function recordAnswer(state, { mode, digits, prime, n, correct, ms }) {
-  if (mode === 'retry') return;
-  const add = (t) => {
+/**
+ * group は「ある」なら選んだ素数のうち最小の約数、「ない」なら 'prime' か 'rough'。
+ * ms は回答時間。時間切れは null で、平均時間には含めない。
+ */
+export function recordAnswer(state, { digits, answer, group, correct, ms }) {
+  for (const t of [state.digits[digits], (answer ? state.yes : state.no)[group]]) {
     t.n += 1;
     if (correct) t.ok += 1;
     if (ms !== null) {
       t.timed += 1;
       t.ms += Math.round(ms);
     }
-  };
-  if (mode === 'drill') {
-    add(state.drill[prime]);
-    return;
   }
-  const c = classify(n);
-  add(state.digits[digits]);
-  if (c.hasSmall) add(state.yes[c.smallest]);
-  else add(state.no[c.isPrime ? 'prime' : 'rough']);
 }
 
-export function isClear({ mode, limit, total, correct }) {
-  return mode === 'judge' && limit === CLEAR_LIMIT && total === SET_SIZE && correct >= CLEAR_SCORE;
-}
+export const coversBasics = (primes) => BASIC_PRIMES.every((p) => primes.includes(p));
 
-/** クリアならtrueを記録し、初めて5桁を解放したかどうかも返す。 */
-export function finishSet(state, result) {
-  const clear = isClear(result);
-  const unlockedFive = clear && result.digits === 4 && !state.cleared[4];
-  if (clear) state.cleared[result.digits] = true;
-  return { clear, unlockedFive };
+/** 2〜19をすべて含む3秒設定の20問セットだけが、クリアの対象。 */
+export function finishSet(state, { retry, digits, limit, primes, total, correct }) {
+  const clear = !retry && limit === CLEAR_LIMIT && total === SET_SIZE
+    && correct >= CLEAR_SCORE && coversBasics(primes);
+  if (clear) state.cleared[digits] = true;
+  return clear;
 }

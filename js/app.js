@@ -1,17 +1,16 @@
-import { SMALL_PRIMES, checkDivisibility, classify } from './math.js';
-import { DRILL_PRIMES, generateDrillSet, generateJudgeSet, replaceQuestion } from './generator.js';
+import { BASIC_PRIMES, PRIMES, checkDivisibility, factorize } from './math.js';
+import { canGenerate, generateSet, replaceQuestion } from './generator.js';
 import {
-  CLEAR_LIMIT, CLEAR_SCORE, DIGITS, LIMITS, createState, finishSet, isUnlocked,
-  loadState, recordAnswer, rememberNumber, saveState,
+  CLEAR_LIMIT, CLEAR_SCORE, DIGITS, LIMITS, OLD_DRILL_PRIMES, coversBasics, createState,
+  finishSet, loadState, recordAnswer, rememberNumber, saveState,
 } from './storage.js';
 
 const NEXT_GUARD_MS = 300;
 const READY_MS = 900;
-const TABS = ['train', 'drill', 'tips', 'records'];
+const TABS = ['train', 'tips', 'records'];
 const VIEWS = [...TABS, 'play', 'result'];
 
 const $ = (id) => document.getElementById(id);
-const debugUnlock = new URLSearchParams(location.search).get('unlock') === '1';
 
 // localStorage への参照自体が例外になる環境があるため、読み書きの時点まで触らない。
 const storage = {
@@ -57,39 +56,69 @@ function route() {
   stopSession();
   const hash = location.hash.slice(1);
   const tab = TABS.includes(hash) ? hash : 'train';
-  if (tab === 'train' || tab === 'drill') renderSetup();
+  if (tab === 'train') renderSetup();
   if (tab === 'records') renderRecords();
   show(tab);
 }
 
 /* ---------- 設定 ---------- */
 
-function renderChoices(id, key, values, label, isDisabled = () => false) {
-  $(id).replaceChildren(...values.map((value) => {
-    const input = h('input', { type: 'radio', name: key, value });
-    input.disabled = isDisabled(value);
-    input.checked = state.settings[key] === value;
-    input.addEventListener('change', () => {
-      state.settings[key] = value;
-      save();
-    });
-    return h('label', { class: 'choice' }, input, h('span', {}, label(value)));
-  }));
+function choice(attrs, checked, label, onChange) {
+  const input = h('input', attrs);
+  input.checked = checked;
+  input.addEventListener('change', () => onChange(input.checked));
+  return h('label', { class: 'choice' }, input, h('span', {}, label));
+}
+
+function changeSetting(key, value) {
+  state.settings[key] = value;
+  save();
+  updateStart();
+}
+
+function renderRadios(id, key, values, label) {
+  $(id).replaceChildren(...values.map((value) => choice(
+    { type: 'radio', name: key, value }, state.settings[key] === value, label(value),
+    () => changeSetting(key, value),
+  )));
+}
+
+function renderPrimes() {
+  $('train-primes').replaceChildren(...PRIMES.map((p) => choice(
+    { type: 'checkbox', name: 'primes', value: p }, state.settings.primes.includes(p), String(p),
+    (on) => changeSetting('primes', PRIMES.filter((q) => (q === p ? on : state.settings.primes.includes(q)))),
+  )));
+}
+
+function applyPreset(primes) {
+  changeSetting('primes', [...primes]);
+  renderPrimes();
+}
+
+function updateStart() {
+  const { digits, primes } = state.settings;
+  let error = '';
+  if (!primes.length) error = '素数を1つ以上選んでください。';
+  else if (!canGenerate(digits, primes)) error = `${digits}桁では出せる数が足りません。素数か桁数を増やしてください。`;
+  $('train-error').textContent = error;
+  $('start').disabled = error !== '';
 }
 
 function renderSetup() {
-  const locked = (d) => !isUnlocked(state, d, debugUnlock);
-  if (locked(state.settings.digits)) state.settings.digits = 4;
-  if (locked(state.settings.drillDigits)) state.settings.drillDigits = 4;
-  renderChoices('train-digits', 'digits', DIGITS, digitsLabel, locked);
-  renderChoices('train-limit', 'limit', LIMITS, limitLabel);
-  renderChoices('drill-prime', 'drillPrime', DRILL_PRIMES, String);
-  renderChoices('drill-digits', 'drillDigits', [3, 4, 5], digitsLabel, locked);
-  renderChoices('drill-limit', 'drillLimit', LIMITS, limitLabel);
-  $('lock-hint').hidden = !locked(5);
+  renderPrimes();
+  renderRadios('train-digits', 'digits', DIGITS, digitsLabel);
+  renderRadios('train-limit', 'limit', LIMITS, limitLabel);
+  updateStart();
 }
 
 /* ---------- 出題 ---------- */
+
+/** 出題中の見出し。選んだ素数が少なければ並べて示す。 */
+function questionTitle(primes) {
+  if (primes.length === BASIC_PRIMES.length && coversBasics(primes)) return '19以下の素因数はある?';
+  if (primes.length <= 4) return `素因数 ${primes.join(', ')} はある?`;
+  return `選んだ${primes.length}個の素因数はある?`;
+}
 
 function startSet(config, questions) {
   stopSession();
@@ -97,10 +126,7 @@ function startSet(config, questions) {
     ...config, questions, index: 0, results: [], phase: 'ready',
     startedAt: 0, feedbackAt: 0, frame: 0, timeout: 0,
   };
-  const drill = config.prime !== null;
-  $('play-title').textContent = drill ? `${config.prime}で割れる?` : '19以下の素因数は?';
-  $('answer-no').textContent = drill ? '割れない' : 'ない';
-  $('answer-yes').textContent = drill ? '割れる' : 'ある';
+  $('play-title').textContent = questionTitle(config.primes);
   show('play');
   setPhase('ready');
   updateCount();
@@ -108,19 +134,12 @@ function startSet(config, questions) {
   session.timeout = setTimeout(ask, READY_MS);
 }
 
-function startJudge() {
-  const { digits, limit } = state.settings;
+function startNew() {
+  const { digits, limit, primes } = state.settings;
+  if (!canGenerate(digits, primes)) return;
   startSet(
-    { mode: 'judge', origin: 'judge', digits, limit, prime: null },
-    generateJudgeSet({ digits, stats: state.yes, recent: state.recent[digits] }),
-  );
-}
-
-function startDrill() {
-  const { drillDigits: digits, drillLimit: limit, drillPrime: prime } = state.settings;
-  startSet(
-    { mode: 'drill', origin: 'drill', digits, limit, prime },
-    generateDrillSet({ digits, prime, recent: state.recent[digits] }),
+    { retry: false, digits, limit, primes: [...primes] },
+    generateSet({ digits, primes, stats: state.yes, recent: state.recent[digits] }),
   );
 }
 
@@ -172,7 +191,7 @@ function ask() {
   $('fill').textContent = n;
   window.scrollTo(0, 0);
   $('number').focus({ preventScroll: true });
-  if (current.mode !== 'retry') {
+  if (!current.retry) {
     rememberNumber(state, current.digits, n);
     save();
   }
@@ -202,10 +221,11 @@ function answer(choice) {
   const question = session.questions[session.index];
   const correct = !timedOut && choice === question.answer;
   const ms = timedOut ? null : elapsed;
-  const { mode, digits, prime } = session;
   session.results.push({ ...question, correct, ms });
-  recordAnswer(state, { mode, digits, prime, n: question.n, correct, ms });
-  save();
+  if (!session.retry) {
+    recordAnswer(state, { digits: session.digits, answer: question.answer, group: question.group, correct, ms });
+    save();
+  }
 
   session.feedbackAt = performance.now();
   setPhase('feedback');
@@ -230,10 +250,10 @@ function next() {
 function pause() {
   if (session?.phase !== 'question' && session?.phase !== 'ready') return;
   stopTimers();
-  if (session.phase === 'question' && session.mode !== 'retry') {
-    const { index, questions, digits, prime } = session;
+  if (session.phase === 'question' && !session.retry) {
+    const { index, questions, digits, primes } = session;
     questions[index] = replaceQuestion({
-      question: questions[index], questions, digits, prime, recent: state.recent[digits],
+      question: questions[index], questions, digits, primes, recent: state.recent[digits],
     });
   }
   setPhase('paused');
@@ -245,17 +265,16 @@ function pause() {
 /* ---------- 解説 ---------- */
 
 function factorText(n) {
-  const { factors, isPrime } = classify(n);
-  return isPrime ? [`${n} `, h('small', {}, 'は素数')] : [`${n} = ${factors.join(' × ')}`];
+  const factors = factorize(n);
+  return factors.length === 1 ? [`${n} `, h('small', {}, 'は素数')] : [`${n} = ${factors.join(' × ')}`];
 }
 
-function verdictText(n) {
-  const c = classify(n);
-  if (c.hasSmall) {
-    const small = [...new Set(c.factors)].filter((p) => p <= 19);
-    return `19以下の素因数は ${small.join(', ')} です。`;
-  }
-  return c.isPrime ? '19以下の素因数はありません。' : '19以下の素因数はありませんが、素数ではありません。';
+function verdictText(n, primes) {
+  const hits = primes.filter((p) => n % p === 0);
+  if (hits.length) return `${hits.join(', ')} で割れます。`;
+  return factorize(n).length === 1
+    ? `${primes.join(', ')} では割れません。`
+    : `${primes.join(', ')} では割れませんが、素数ではありません。`;
 }
 
 const STEP_TEXT = {
@@ -304,10 +323,8 @@ function renderCheck(n, prime) {
 const renderChecks = (n, primes) => h('dl', { class: 'checks' }, primes.map((p) => renderCheck(n, p)));
 
 function renderFeedback({ n }, correct, timedOut, ms) {
-  const c = classify(n);
-  let primes = SMALL_PRIMES;
-  if (session.prime !== null) primes = [session.prime];
-  else if (c.hasSmall) primes = [c.smallest];
+  const { primes } = session;
+  const hit = primes.find((p) => n % p === 0);
 
   let label = '× 不正解';
   if (correct) label = '○ 正解';
@@ -316,33 +333,32 @@ function renderFeedback({ n }, correct, timedOut, ms) {
     h('p', { class: correct ? 'verdict ok' : 'verdict ng' },
       h('span', {}, label, ms === null ? null : h('span', { class: 'time' }, timeLabel(ms)))),
     h('p', { class: 'factors' }, factorText(n)),
-    h('p', {}, verdictText(n)),
-    renderChecks(n, primes),
+    h('p', {}, verdictText(n, primes)),
+    renderChecks(n, hit ? [hit] : primes),
   );
 }
 
 /* ---------- 結果 ---------- */
 
-function clearMessage({ mode, digits, limit }, correct, outcome) {
-  if (mode !== 'judge') return null;
-  if (outcome.unlockedFive) return '4桁をクリアしました。5桁が使えるようになりました。';
-  if (outcome.clear) return `${digits}桁をクリアしました。`;
-  if (limit === CLEAR_LIMIT) return `クリアまで、あと${CLEAR_SCORE - correct}問です。`;
-  return `${CLEAR_LIMIT}秒設定で${CLEAR_SCORE}問以上正解するとクリアです。`;
+function clearMessage({ retry, digits, limit, primes }, correct, clear) {
+  if (retry) return null;
+  if (clear) return `${digits}桁をクリアしました。`;
+  if (limit === CLEAR_LIMIT && coversBasics(primes)) return `クリアまで、あと${CLEAR_SCORE - correct}問です。`;
+  return `19までを全部選び、${CLEAR_LIMIT}秒設定で${CLEAR_SCORE}問以上正解するとクリアです。`;
 }
 
 function showResult() {
-  const { results, mode, digits, limit } = session;
+  const { results } = session;
   const total = results.length;
   const correct = results.filter((r) => r.correct).length;
   const misses = results.filter((r) => !r.correct);
   const times = results.filter((r) => r.ms !== null).map((r) => r.ms);
-  const outcome = finishSet(state, { mode, digits, limit, total, correct });
+  const clear = finishSet(state, { ...session, total, correct });
   save();
   session.phase = 'done';
   session.misses = misses;
 
-  const message = clearMessage(session, correct, outcome);
+  const message = clearMessage(session, correct, clear);
   const average = times.length ? timeLabel(times.reduce((a, b) => a + b, 0) / times.length) : h('small', {}, 'なし');
   $('result-title').textContent = misses.length ? '結果' : '全問正解';
   $('result-body').replaceChildren(...[
@@ -361,10 +377,10 @@ function showResult() {
 }
 
 function retryMisses() {
-  const { origin, digits, limit, prime, misses } = session;
+  const { digits, limit, primes, misses } = session;
   startSet(
-    { mode: 'retry', origin, digits, limit, prime },
-    misses.map((r) => ({ n: r.n, answer: r.answer })),
+    { retry: true, digits, limit, primes },
+    misses.map(({ n, answer: expected, group }) => ({ n, answer: expected, group })),
   );
 }
 
@@ -380,8 +396,8 @@ function renderTip() {
   $('tips-error').textContent = valid ? '' : '10から99999までの整数を入れてください。';
   $('tips-result').replaceChildren(...(valid ? [
     h('p', { class: 'factors' }, factorText(n)),
-    h('p', {}, verdictText(n)),
-    renderChecks(n, SMALL_PRIMES),
+    h('p', {}, verdictText(n, PRIMES)),
+    renderChecks(n, PRIMES),
   ] : []));
   return valid;
 }
@@ -404,7 +420,7 @@ function renderReset() {
   const confirm = h('button', { type: 'button', class: 'btn' }, '記録を消す');
   const cancel = h('button', { type: 'button', class: 'btn' }, 'やめる');
   open.addEventListener('click', () => {
-    box.replaceChildren(h('p', {}, 'すべての記録と5桁の解放を消します。元に戻せません。'), confirm, cancel);
+    box.replaceChildren(h('p', {}, 'すべての記録を消します。元に戻せません。'), confirm, cancel);
     cancel.focus();
   });
   cancel.addEventListener('click', () => {
@@ -421,35 +437,34 @@ function renderReset() {
 }
 
 function renderRecords() {
-  const judged = DIGITS.some((d) => state.digits[d].n);
-  const drilled = DRILL_PRIMES.some((p) => state.drill[p].n);
-  if (!judged && !drilled) {
+  const answered = DIGITS.some((d) => state.digits[d].n);
+  const oldDrills = OLD_DRILL_PRIMES.filter((p) => state.drill[p].n);
+  if (!answered && !oldDrills.length) {
     $('records-body').replaceChildren(
       h('p', { class: 'empty' }, 'まだ記録がありません。1問答えると、ここに正解率と平均時間が出ます。'),
-      h('p', {}, h('a', { href: '#train' }, '判定の練習をはじめる')),
+      h('p', {}, h('a', { href: '#train' }, '練習をはじめる')),
     );
     return;
   }
-  $('records-body').replaceChildren(
+  $('records-body').replaceChildren(...[
     h('p', { class: 'hint' }, '平均時間に時間切れは含みません。間違い直しは記録しません。'),
     statsSection('桁数ごと', '桁数', DIGITS.map((d) => [state.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, state.digits[d]])),
-    statsSection('「ある」の問題', '最小の素因数', SMALL_PRIMES.map((p) => [String(p), state.yes[p]])),
-    statsSection('「ない」の問題', '種類', [['素数', state.no.prime], ['23以上の合成数', state.no.rough]]),
-    statsSection('素数別の練習', '素数', DRILL_PRIMES.map((p) => [String(p), state.drill[p]])),
+    statsSection('「ある」の問題', '見抜く素数', PRIMES.map((p) => [String(p), state.yes[p]])),
+    statsSection('「ない」の問題', '種類', [['素数', state.no.prime], ['合成数', state.no.rough]]),
+    oldDrills.length ? statsSection('以前の素数別練習', '素数', oldDrills.map((p) => [String(p), state.drill[p]])) : null,
     renderReset(),
-  );
+  ].filter(Boolean));
 }
 
 /* ---------- イベント ---------- */
 
 $('train-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  startJudge();
+  startNew();
 });
-$('drill-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  startDrill();
-});
+$('preset-basic').addEventListener('click', () => applyPreset(BASIC_PRIMES));
+$('preset-all').addEventListener('click', () => applyPreset(PRIMES));
+$('preset-none').addEventListener('click', () => applyPreset([]));
 $('tips-form').addEventListener('submit', (e) => {
   e.preventDefault();
   if (!renderTip()) $('tips-number').focus();
@@ -459,7 +474,7 @@ $('answer-yes').addEventListener('click', () => answer(true));
 $('next').addEventListener('click', next);
 $('quit').addEventListener('click', route);
 $('back').addEventListener('click', route);
-$('again').addEventListener('click', () => (session.origin === 'drill' ? startDrill() : startJudge()));
+$('again').addEventListener('click', startNew);
 $('retry').addEventListener('click', retryMisses);
 document.addEventListener('keydown', (e) => {
   if (e.repeat || session?.phase !== 'question') return;
