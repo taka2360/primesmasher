@@ -44,21 +44,22 @@ let lastPools = { key: '' };
  * 候補を、選んだ素数のうち最小の約数ごと・素数・どれでも割れない合成数に分ける。
  * 2, 3, 5 を選んでいないときは、その倍数を「ある」「ない」の両側から除く。
  * 片側だけ除くと偶奇で見抜けてしまう。候補が足りないときだけ両側とも除かない。
+ * skip の倍数は、候補が足りなくても出さない(上級では2〜19)。
  */
-export function getPools(digits, primes) {
+export function getPools(digits, primes, skip = []) {
   const sorted = [...primes].sort((a, b) => a - b);
-  const key = `${digits}:${sorted}`;
+  const key = `${digits}:${sorted}:${skip}`;
   if (lastPools.key === key) return lastPools;
-  const excluded = EASY.filter((p) => !sorted.includes(p));
-  let pools = buildPools(digits, sorted, excluded);
+  const excluded = EASY.filter((p) => !sorted.includes(p) && !skip.includes(p));
+  let pools = buildPools(digits, sorted, [...excluded, ...skip]);
   const relaxed = excluded.length > 0 && countYes(pools) < HALF;
-  if (relaxed) pools = buildPools(digits, sorted, []);
+  if (relaxed) pools = buildPools(digits, sorted, skip);
   lastPools = { key, relaxed, ...pools };
   return lastPools;
 }
 
-export function canGenerate(digits, primes) {
-  return primes.length > 0 && countYes(getPools(digits, primes)) >= HALF;
+export function canGenerate(digits, primes, skip = []) {
+  return primes.length > 0 && countYes(getPools(digits, primes, skip)) >= HALF;
 }
 
 /** 苦手な素数ほど重くする。記録がなければ全素数が同じ重み。 */
@@ -109,19 +110,21 @@ function roughCount({ rough, prime, relaxed }, rng) {
   return Math.min(Math.max(rounded, rough.length >= 100 ? 2 : 0), relaxed ? 8 : 5, rough.length);
 }
 
-export function generateSet({ digits, primes, stats = {}, recent = [], rng = Math.random }) {
-  if (!canGenerate(digits, primes)) throw new RangeError('出題できる数が足りません');
-  const pools = getPools(digits, primes);
+export function generateSet({ digits, primes, skip = [], stats = {}, recent = [], rng = Math.random }) {
+  if (!canGenerate(digits, primes, skip)) throw new RangeError('出題できる数が足りません');
+  const pools = getPools(digits, primes, skip);
   const picker = createPicker(recent, new Set(), rng);
   const easy = primes.filter((p) => EASY.includes(p));
   const hard = primes.filter((p) => !EASY.includes(p));
   const questions = [];
+  // 上級は候補が1個だけの素数(97なら9409)もあるので、候補の数に比例させて同じ数の連発を防ぐ。
+  const weightOf = (p) => weaknessWeight(stats[p]) * (skip.length ? pools.yes[p].length : 1);
 
   const takeYes = (group) => {
     const open = group.filter((p) => picker.hasUnused(pools.yes[p]));
     if (!open.length) return false;
     const unseen = open.filter((p) => picker.hasFresh(pools.yes[p]));
-    const p = pickWeighted(unseen.length ? unseen : open, (q) => weaknessWeight(stats[q]), rng);
+    const p = pickWeighted(unseen.length ? unseen : open, weightOf, rng);
     questions.push({ n: picker.take(pools.yes[p]), answer: true, group: p });
     return true;
   };
@@ -140,8 +143,10 @@ export function generateSet({ digits, primes, stats = {}, recent = [], rng = Mat
 }
 
 /** 中断した問題の代わりに、答えが同じでセット内にない数を出す。なるべく同じ種類から選ぶ。 */
-export function replaceQuestion({ question, questions, digits, primes, recent = [], rng = Math.random }) {
-  const pools = getPools(digits, primes);
+export function replaceQuestion({
+  question, questions, digits, primes, skip = [], recent = [], rng = Math.random,
+}) {
+  const pools = getPools(digits, primes, skip);
   const picker = createPicker(recent, new Set(questions.map((q) => q.n)), rng);
   const groups = question.answer ? { ...pools.yes } : { prime: pools.prime, rough: pools.rough };
   for (const group of [question.group, ...Object.keys(groups)]) {

@@ -2,6 +2,8 @@ export const BASIC_PRIMES = [2, 3, 5, 7, 11, 13, 17, 19];
 /** 基本の素数と同じ「下3桁で区切る」計算で、ついでにわかる素数。 */
 export const BONUS_PRIMES = [37, 53, 59];
 export const PRIMES = [...BASIC_PRIMES, ...BONUS_PRIMES];
+/** 上級で扱う、20以上100未満の素数。 */
+export const ADVANCED_PRIMES = [23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
 
 export function factorize(n) {
   const factors = [];
@@ -49,44 +51,35 @@ export function eliminateForThree(n) {
 }
 
 // 1000a + b を b + a×times に縮める。
-// 999 = 27×37、1001 = 7×11×13、1003 = 17×59、1007 = 19×53。
+// 999 = 27×37、1001 = 7×11×13、1003 = 17×59、1007 = 19×53、
+// 989 = 23×43、1005 = 15×67、1022 = 14×73、996 = 12×83。
+// ここにない素数は、4桁以上でも下の ONES / HUNDREDS だけで縮める。
 const CUTS = [
   { times: 1, scope: [3, 37] },
   { times: -1, scope: [7, 11, 13] },
   { times: -3, scope: [17, 59] },
   { times: -7, scope: [19, 53] },
+  { times: 11, scope: [23, 43] },
+  { times: -5, scope: [67] },
+  { times: -22, scope: [73] },
+  { times: 4, scope: [83] },
 ];
+
+// 10t + u を t + u×times に縮める。10k−1 の素数は +k、10k+1 の素数は −k になる。
+const ONES = { 13: 4, 17: -5, 19: 2, 23: 7, 29: 3, 31: -3, 41: -4, 59: 6, 61: -6, 71: -7, 79: 8, 89: 9 };
+// 100h + r を r + h×times に縮める。
+const HUNDREDS = { 37: -11, 43: 14, 47: 6, 53: -6, 67: -34, 73: 27, 83: 17, 97: 3 };
 
 function reduceHundreds(v, p) {
   const tens = Math.floor(v / 10);
   const one = v % 10;
-  switch (p) {
-    case 7: {
-      const h = Math.floor(v / 100);
-      return { expr: `${h}×2 + ${v % 100}`, value: h * 2 + (v % 100) };
-    }
-    case 11: {
-      const h = Math.floor(v / 100);
-      const t = tens % 10;
-      return { expr: `${h} + ${one} − ${t}`, value: h + one - t };
-    }
-    case 13:
-      return { expr: `${tens} + ${one}×4`, value: tens + one * 4 };
-    case 17:
-      return { expr: `${tens} − ${one}×5`, value: tens - one * 5 };
-    case 19:
-      return { expr: `${tens} + ${one}×2`, value: tens + one * 2 };
-    case 37:
-    case 53: {
-      const h = Math.floor(v / 100);
-      const times = p === 37 ? 11 : 6;
-      return { expr: `${v % 100} − ${h}×${times}`, value: (v % 100) - h * times };
-    }
-    case 59:
-      return { expr: `${tens} + ${one}×6`, value: tens + one * 6 };
-    default:
-      throw new RangeError(`unsupported prime: ${p}`);
-  }
+  const hundreds = Math.floor(v / 100);
+  const low = v % 100;
+  if (p === 7) return { expr: `${hundreds}×2 + ${low}`, value: hundreds * 2 + low };
+  if (p === 11) return { expr: `${hundreds} + ${one} − ${tens % 10}`, value: hundreds + one - (tens % 10) };
+  const [base, part, times] = p in ONES ? [tens, one, ONES[p]] : [low, hundreds, HUNDREDS[p]];
+  if (!times) throw new RangeError(`unsupported prime: ${p}`);
+  return { expr: `${base} ${times > 0 ? '+' : '−'} ${part}×${Math.abs(times)}`, value: base + part * times };
 }
 
 /**
@@ -101,10 +94,11 @@ export function checkDivisibility(n, p) {
 
   const steps = [];
   let value = n;
-  if (value >= 1000) {
+  const cut = CUTS.find(({ scope }) => scope.includes(p));
+  if (value >= 1000 && cut) {
     const a = Math.floor(value / 1000);
     const b = value % 1000;
-    const { times, scope } = CUTS.find((cut) => cut.scope.includes(p));
+    const { times, scope } = cut;
     const next = b + a * times;
     const product = Math.abs(times) === 1 ? a : `${a}×${Math.abs(times)}`;
     steps.push({ expr: `${b} ${times > 0 ? '+' : '−'} ${product}`, value: next, scope });

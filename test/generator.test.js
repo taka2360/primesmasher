@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASIC_PRIMES, PRIMES, factorize } from '../js/math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES, factorize } from '../js/math.js';
 import { MAX_FACTOR, canGenerate, generateSet, getPools, replaceQuestion, weaknessWeight } from '../js/generator.js';
 
 function seeded(seed) {
@@ -104,4 +104,37 @@ test('差し替え問題は答えが同じで、セット内と重複しない',
       verify(questions.with(i, next), digits, primes);
     });
   }
+});
+
+test('上級は2〜19の倍数を出さず、全部選ぶと「ない」は素数だけ', () => {
+  for (const digits of [4, 5]) {
+    const rng = seeded(digits);
+    let recent = [];
+    for (let i = 0; i < 100; i++) {
+      const set = generateSet({ digits, primes: ADVANCED_PRIMES, skip: BASIC_PRIMES, recent, rng });
+      verify(set, digits, ADVANCED_PRIMES);
+      assert.ok(set.every((q) => BASIC_PRIMES.every((p) => q.n % p)));
+      assert.ok(set.every((q) => q.answer || q.group === 'prime'));
+      assert.ok(set.every((q) => !recent.includes(q.n)));
+      recent = push(recent, set);
+    }
+    for (const p of ADVANCED_PRIMES) {
+      const config = { digits, primes: [p], skip: BASIC_PRIMES };
+      if (digits === 5 && p === 97) assert.equal(canGenerate(digits, [p], BASIC_PRIMES), false);
+      else {
+        const questions = generateSet({ ...config, rng });
+        verify(questions, digits, [p]);
+        const next = replaceQuestion({ ...config, question: questions[0], questions, rng });
+        assert.ok(BASIC_PRIMES.every((q) => next.n % q));
+      }
+    }
+  }
+  assert.equal(canGenerate(3, ADVANCED_PRIMES, BASIC_PRIMES), false);
+});
+
+test('4桁までで2〜19で割れない合成数は、23〜97どうしの積153個だけ', () => {
+  const products = ADVANCED_PRIMES.flatMap((p) => ADVANCED_PRIMES.filter((q) => q >= p).map((q) => p * q));
+  const found = [3, 4].flatMap((d) => getPools(d, BASIC_PRIMES).rough);
+  assert.equal(products.length, 153);
+  assert.deepEqual(products.sort((a, b) => a - b), found);
 });

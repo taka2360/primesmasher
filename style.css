@@ -100,6 +100,8 @@ fieldset { min-width: 0; margin: 28px 0 0; padding: 0; border: 0; }
 legend { margin-bottom: 8px; padding: 0; color: var(--text-dim); font-size: 0.875rem; }
 .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .choices-primes > .choice > span { height: 56px; font-size: 2.25rem; line-height: 56px; }
+.choices-level { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choices-level > .choice > span { height: 56px; align-items: center; gap: 10px; font: 700 1.125rem/56px var(--font); }
 .choice { position: relative; display: grid; }
 .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choice > span {
@@ -109,7 +111,7 @@ legend { margin-bottom: 8px; padding: 0; color: var(--text-dim); font-size: 0.87
 }
 .choice small { font: 500 0.8125rem/1 var(--font); }
 .choice small:only-child { font-size: 1rem; line-height: 72px; }
-.choice input:hover:enabled + span { background: var(--surface-hi); }
+.choice input:hover:not(:checked) + span { background: var(--surface-hi); }
 .choice input:checked + span { background: var(--text); color: var(--bg); }
 .choice input:focus-visible + span { outline: 3px solid var(--signal); outline-offset: 3px; }
 
@@ -178,11 +180,21 @@ body.playing { padding-bottom: 0; }
 .rules { margin: 8px 0; padding-left: 1.5em; }
 .rules li::marker { color: var(--signal); font-weight: 700; }
 
+/* 折りたたみと、積の一覧 */
+summary { min-height: 48px; padding-block: 10px; color: var(--signal-hi); font-weight: 700; cursor: pointer; }
+.products { margin: 0; }
+.products > div { display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding-block: 12px; border-top: 1px solid var(--line); }
+.products dt { font: 800 1.75rem/1.2 var(--font-num); color: var(--signal); }
+.products dd { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: 4px 8px; margin: 0; }
+.products span { font: 700 1.5rem/1.4 var(--font-num); white-space: nowrap; }
+.products small { margin-left: 3px; color: var(--text-dim); font-size: 1.0625rem; }
+
 /* 表 */
 table { width: 100%; margin-block: 12px; border-collapse: collapse; }
 th, td { padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; font-weight: 400; }
 thead th { color: var(--text-dim); font-size: 0.8125rem; white-space: nowrap; }
 tbody th { font-weight: 700; }
+.formula { white-space: nowrap; }
 .stats th:not(:first-child), .stats td { text-align: right; white-space: nowrap; }
 .stats td:nth-child(2) { font-weight: 700; }
 .stats th:last-child, .stats td:last-child { padding-right: 0; }
@@ -226,6 +238,7 @@ tbody th { font-weight: 700; }
   .choices { gap: 8px; }
   .choices-primes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .choice > span, .choices-primes > .choice > span { height: var(--choice); font-size: 3.25rem; line-height: var(--choice); }
+  .choices-level > .choice > span { height: 56px; font-size: 1.25rem; line-height: 56px; }
   .choice small { font-size: 1rem; }
   .choice small:only-child { font-size: 1.25rem; line-height: var(--choice); }
   .start .btn { min-height: 72px; font-size: 1.375rem; }

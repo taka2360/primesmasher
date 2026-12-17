@@ -29,19 +29,20 @@
         <p>選んだ素数のどれかで割り切れるかを答えます。全20問です。</p>
       </div>
       <form id="train-form">
+        <fieldset><legend>レベル</legend><div class="choices choices-level" id="train-level"></div></fieldset>
         <fieldset>
           <legend>素数</legend>
           <div class="presets">
-            <button class="btn-text" type="button" id="preset-basic">19まで</button>
+            <button class="btn-text" type="button" id="preset-level"></button>
             <button class="btn-text" type="button" id="preset-all">全部選ぶ</button>
             <button class="btn-text" type="button" id="preset-none">全部外す</button>
           </div>
           <div class="choices choices-primes" id="train-primes"></div>
         </fieldset>
-        <p class="hint">37, 53, 59 は、ほかの素数と同じ計算でついでにわかります。</p>
+        <p class="hint" id="train-note"></p>
         <fieldset><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
         <fieldset><legend>制限時間</legend><div class="choices" id="train-limit"></div></fieldset>
-        <p class="hint">19までを全部選び、3秒設定で18問以上正解するとクリアです。</p>
+        <p class="hint" id="train-clear"></p>
         <div class="start">
           <p class="error" id="train-error" role="status"></p>
           <button class="btn btn-primary btn-wide" type="submit" id="start">はじめる</button>
@@ -115,6 +116,43 @@
 
       <h2>2〜19で割れなければ素数?</h2>
       <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のように、19以下の素因数がない合成数もあります。</p>
+
+      <h2>上級: 一の位が1か9の素数は、同じ形で縮める</h2>
+      <p>一の位を取った数に、一の位の何倍かを足すか引きます。一の位が9なら足し、1なら引きます。</p>
+      <table>
+        <thead><tr><th scope="col">素数</th><th scope="col">一の位の何倍か</th><th scope="col">理由</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">29, 59, 79, 89</th><td>3, 6, 8, 9倍を足す</td><td>29 + 1 = 10×3</td></tr>
+          <tr><th scope="row">31, 41, 61, 71</th><td>3, 4, 6, 7倍を引く</td><td>31 − 1 = 10×3</td></tr>
+        </tbody>
+      </table>
+      <p>何倍かは、その素数にいちばん近い10の倍数から決まります。2291 を79で調べると、229 + 1×8 = 237、23 + 7×8 = 79 なので割れます。</p>
+
+      <h2>上級: 一の位が3か7の素数</h2>
+      <p>4桁と5桁では、まず左の計算をします。3桁になったら右の計算で縮めます。</p>
+      <table>
+        <thead><tr><th scope="col">素数</th><th scope="col">4桁と5桁</th><th scope="col">3桁</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">23</th><td class="formula">b + a×11</td><td>一の位を取った数 + 一の位×7</td></tr>
+          <tr><th scope="row">43</th><td class="formula">b + a×11</td><td>下2桁 + 百の位×14</td></tr>
+          <tr><th scope="row">67</th><td class="formula">b − a×5</td><td>下2桁 − 百の位×34</td></tr>
+          <tr><th scope="row">73</th><td class="formula">b − a×22</td><td>下2桁 + 百の位×27</td></tr>
+          <tr><th scope="row">83</th><td class="formula">b + a×4</td><td>下2桁 + 百の位×17</td></tr>
+          <tr><th scope="row">47</th><td colspan="2">下2桁 + それより上の数×6</td></tr>
+          <tr><th scope="row">97</th><td colspan="2">下2桁 + それより上の数×3</td></tr>
+        </tbody>
+      </table>
+      <p>23 と 43 は 989 = 23×43 なので、同じ値で両方を調べられます。37 と 53 は、上の基本の計算をそのまま使います。</p>
+
+      <h2>上級: 平方数から少し引いた数を疑う</h2>
+      <p>平方数から 1, 4, 9 のような小さな平方数を引いた数は、積に分けられます。3599 = 60×60 − 1 = 59×61、4891 = 70×70 − 9 = 67×73 です。</p>
+
+      <h2>上級: 覚えてしまう153個</h2>
+      <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は次の153個だけです。3秒で答えるには、よく間違える数から覚えるのが近道です。</p>
+      <details>
+        <summary>一覧を見る</summary>
+        <dl class="products" id="products"></dl>
+      </details>
       </div>
     </section>
 

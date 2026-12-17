@@ -1,14 +1,30 @@
-import { BASIC_PRIMES, PRIMES, checkDivisibility, factorize } from './math.js';
-import { canGenerate, generateSet, replaceQuestion } from './generator.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES, checkDivisibility, factorize } from './math.js';
+import { MAX_FACTOR, canGenerate, generateSet, replaceQuestion } from './generator.js';
 import {
-  CLEAR_LIMIT, CLEAR_SCORE, DIGITS, LIMITS, OLD_DRILL_PRIMES, coversBasics, createState,
-  finishSet, loadState, recordAnswer, rememberNumber, saveState,
+  CLEAR_LIMIT, CLEAR_SCORE, LEVELS, LIMITS, OLD_DRILL_PRIMES, coversLevel, createState,
+  finishSet, getBook, loadState, recordAnswer, rememberNumber, saveState,
 } from './storage.js';
 
 const NEXT_GUARD_MS = 300;
 const READY_MS = 900;
 const TABS = ['train', 'tips', 'records'];
 const VIEWS = [...TABS, 'play', 'result'];
+const ALL_PRIMES = [...BASIC_PRIMES, ...ADVANCED_PRIMES];
+const LEVEL_TEXT = {
+  basic: {
+    name: '基本', range: '2〜19', preset: '19まで', presetPrimes: BASIC_PRIMES,
+    title: '19以下の素因数はある?',
+    note: '37, 53, 59 は、ほかの素数と同じ計算でついでにわかります。',
+    clear: '19までを全部選び',
+  },
+  advanced: {
+    // 一の位が1か9の素数は、同じ形の計算で見分けられるので最初の一歩に向く。
+    name: '上級', range: '23〜97', preset: '一の位が1か9', presetPrimes: ADVANCED_PRIMES.filter((p) => [1, 9].includes(p % 10)),
+    title: '23〜97の素因数はある?',
+    note: '2〜19で割れる数は出ません。全部選ぶと、「ない」は必ず素数です。',
+    clear: '23〜97を全部選び',
+  },
+};
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +35,8 @@ const storage = {
 };
 let state = loadState(storage);
 let session = null;
+
+const currentBook = () => getBook(state, state.level);
 
 function save() {
   $('save-warning').hidden = saveState(storage, state);
@@ -71,22 +89,35 @@ function choice(attrs, checked, label, onChange) {
 }
 
 function changeSetting(key, value) {
-  state.settings[key] = value;
+  currentBook().settings[key] = value;
   save();
   updateStart();
 }
 
 function renderRadios(id, key, values, label) {
   $(id).replaceChildren(...values.map((value) => choice(
-    { type: 'radio', name: key, value }, state.settings[key] === value, label(value),
+    { type: 'radio', name: key, value }, currentBook().settings[key] === value, label(value),
     () => changeSetting(key, value),
   )));
 }
 
+function renderLevels() {
+  $('train-level').replaceChildren(...Object.entries(LEVEL_TEXT).map(([level, { name, range }]) => choice(
+    { type: 'radio', name: 'level', value: level }, state.level === level, [name, h('small', {}, range)],
+    () => {
+      state.level = level;
+      save();
+      renderLevelSettings();
+    },
+  )));
+}
+
 function renderPrimes() {
-  $('train-primes').replaceChildren(...PRIMES.map((p) => choice(
-    { type: 'checkbox', name: 'primes', value: p }, state.settings.primes.includes(p), String(p),
-    (on) => changeSetting('primes', PRIMES.filter((q) => (q === p ? on : state.settings.primes.includes(q)))),
+  const { primes } = LEVELS[state.level];
+  const selected = () => currentBook().settings.primes;
+  $('train-primes').replaceChildren(...primes.map((p) => choice(
+    { type: 'checkbox', name: 'primes', value: p }, selected().includes(p), String(p),
+    (on) => changeSetting('primes', primes.filter((q) => (q === p ? on : selected().includes(q)))),
   )));
 }
 
@@ -96,17 +127,28 @@ function applyPreset(primes) {
 }
 
 function updateStart() {
-  const { digits, primes } = state.settings;
+  const { digits, primes } = currentBook().settings;
   let error = '';
   if (!primes.length) error = '素数を1つ以上選んでください。';
-  else if (!canGenerate(digits, primes)) error = `${digits}桁では出せる数が足りません。素数か桁数を増やしてください。`;
+  else if (!canGenerate(digits, primes, LEVELS[state.level].skip)) error = `${digits}桁では出せる数が足りません。素数を増やすか、桁数を変えてください。`;
   $('train-error').textContent = error;
   $('start').disabled = error !== '';
 }
 
+const clearRule = (level) => `${LEVEL_TEXT[level].clear}、${CLEAR_LIMIT}秒設定で${CLEAR_SCORE}問以上正解するとクリアです。`;
+
 function renderSetup() {
+  renderLevels();
+  renderLevelSettings();
+}
+
+function renderLevelSettings() {
+  const { preset, note } = LEVEL_TEXT[state.level];
+  $('preset-level').textContent = preset;
+  $('train-note').textContent = note;
+  $('train-clear').textContent = clearRule(state.level);
   renderPrimes();
-  renderRadios('train-digits', 'digits', DIGITS, digitsLabel);
+  renderRadios('train-digits', 'digits', LEVELS[state.level].digits, digitsLabel);
   renderRadios('train-limit', 'limit', LIMITS, limitLabel);
   updateStart();
 }
@@ -114,8 +156,8 @@ function renderSetup() {
 /* ---------- 出題 ---------- */
 
 /** 出題中の見出し。選んだ素数が少なければ並べて示す。 */
-function questionTitle(primes) {
-  if (primes.length === BASIC_PRIMES.length && coversBasics(primes)) return '19以下の素因数はある?';
+function questionTitle(level, primes) {
+  if (primes.length === LEVELS[level].clear.length && coversLevel(level, primes)) return LEVEL_TEXT[level].title;
   if (primes.length <= 4) return `素因数 ${primes.join(', ')} はある?`;
   return `選んだ${primes.length}個の素因数はある?`;
 }
@@ -126,7 +168,7 @@ function startSet(config, questions) {
     ...config, questions, index: 0, results: [], phase: 'ready',
     startedAt: 0, feedbackAt: 0, frame: 0, timeout: 0,
   };
-  $('play-title').textContent = questionTitle(config.primes);
+  $('play-title').textContent = questionTitle(config.level, config.primes);
   show('play');
   setPhase('ready');
   updateCount();
@@ -135,11 +177,13 @@ function startSet(config, questions) {
 }
 
 function startNew() {
-  const { digits, limit, primes } = state.settings;
-  if (!canGenerate(digits, primes)) return;
+  const { level } = state;
+  const { skip } = LEVELS[level];
+  const { settings: { digits, limit, primes }, yes, recent } = currentBook();
+  if (!canGenerate(digits, primes, skip)) return;
   startSet(
-    { retry: false, digits, limit, primes: [...primes] },
-    generateSet({ digits, primes, stats: state.yes, recent: state.recent[digits] }),
+    { retry: false, level, digits, limit, primes: [...primes] },
+    generateSet({ digits, primes, skip, stats: yes, recent: recent[digits] }),
   );
 }
 
@@ -192,7 +236,7 @@ function ask() {
   window.scrollTo(0, 0);
   $('number').focus({ preventScroll: true });
   if (!current.retry) {
-    rememberNumber(state, current.digits, n);
+    rememberNumber(getBook(state, current.level), current.digits, n);
     save();
   }
   current.frame = requestAnimationFrame(() => {
@@ -223,7 +267,9 @@ function answer(choice) {
   const ms = timedOut ? null : elapsed;
   session.results.push({ ...question, correct, ms });
   if (!session.retry) {
-    recordAnswer(state, { digits: session.digits, answer: question.answer, group: question.group, correct, ms });
+    recordAnswer(getBook(state, session.level), {
+      digits: session.digits, answer: question.answer, group: question.group, correct, ms,
+    });
     save();
   }
 
@@ -251,9 +297,10 @@ function pause() {
   if (session?.phase !== 'question' && session?.phase !== 'ready') return;
   stopTimers();
   if (session.phase === 'question' && !session.retry) {
-    const { index, questions, digits, primes } = session;
+    const { level, index, questions, digits, primes } = session;
     questions[index] = replaceQuestion({
-      question: questions[index], questions, digits, primes, recent: state.recent[digits],
+      question: questions[index], questions, digits, primes,
+      skip: LEVELS[level].skip, recent: getBook(state, level).recent[digits],
     });
   }
   setPhase('paused');
@@ -269,12 +316,17 @@ function factorText(n) {
   return factors.length === 1 ? [`${n} `, h('small', {}, 'は素数')] : [`${n} = ${factors.join(' × ')}`];
 }
 
+function primesText(primes) {
+  if (primes === ALL_PRIMES) return `2〜${MAX_FACTOR}の素数`;
+  return primes.length === ADVANCED_PRIMES.length ? '23〜97の素数' : primes.join(', ');
+}
+
 function verdictText(n, primes) {
   const hits = primes.filter((p) => n % p === 0);
   if (hits.length) return `${hits.join(', ')} で割れます。`;
   return factorize(n).length === 1
-    ? `${primes.join(', ')} では割れません。`
-    : `${primes.join(', ')} では割れませんが、素数ではありません。`;
+    ? `${primesText(primes)} では割れません。`
+    : `${primesText(primes)} では割れませんが、素数ではありません。`;
 }
 
 const STEP_TEXT = {
@@ -340,11 +392,11 @@ function renderFeedback({ n }, correct, timedOut, ms) {
 
 /* ---------- 結果 ---------- */
 
-function clearMessage({ retry, digits, limit, primes }, correct, clear) {
+function clearMessage({ level, retry, digits, limit, primes }, correct, clear) {
   if (retry) return null;
-  if (clear) return `${digits}桁をクリアしました。`;
-  if (limit === CLEAR_LIMIT && coversBasics(primes)) return `クリアまで、あと${CLEAR_SCORE - correct}問です。`;
-  return `19までを全部選び、${CLEAR_LIMIT}秒設定で${CLEAR_SCORE}問以上正解するとクリアです。`;
+  if (clear) return `${LEVEL_TEXT[level].name}の${digits}桁をクリアしました。`;
+  if (limit === CLEAR_LIMIT && coversLevel(level, primes)) return `クリアまで、あと${CLEAR_SCORE - correct}問です。`;
+  return clearRule(level);
 }
 
 function showResult() {
@@ -377,9 +429,9 @@ function showResult() {
 }
 
 function retryMisses() {
-  const { digits, limit, primes, misses } = session;
+  const { level, digits, limit, primes, misses } = session;
   startSet(
-    { retry: true, digits, limit, primes },
+    { retry: true, level, digits, limit, primes },
     misses.map(({ n, answer: expected, group }) => ({ n, answer: expected, group })),
   );
 }
@@ -396,10 +448,20 @@ function renderTip() {
   $('tips-error').textContent = valid ? '' : '10から99999までの整数を入れてください。';
   $('tips-result').replaceChildren(...(valid ? [
     h('p', { class: 'factors' }, factorText(n)),
-    h('p', {}, verdictText(n, PRIMES)),
+    h('p', {}, verdictText(n, ALL_PRIMES)),
     renderChecks(n, PRIMES),
+    h('details', {}, h('summary', {}, '上級の素数も調べる'),
+      renderChecks(n, ADVANCED_PRIMES.filter((p) => !PRIMES.includes(p)))),
   ] : []));
   return valid;
+}
+
+/** 23〜97どうしの積。4桁までなら、2〜19で割れない合成数はこれで全部。 */
+function renderProducts() {
+  $('products').replaceChildren(...ADVANCED_PRIMES.map((p) => h('div', {},
+    h('dt', {}, String(p)),
+    h('dd', {}, ADVANCED_PRIMES.filter((q) => q >= p).map((q) => h('span', {},
+      String(p * q), h('small', {}, `×${q}`)))))));
 }
 
 /* ---------- 記録 ---------- */
@@ -436,10 +498,22 @@ function renderReset() {
   return box;
 }
 
+function levelSections(level) {
+  const book = getBook(state, level);
+  const { digits, primes } = LEVELS[level];
+  if (!digits.some((d) => book.digits[d].n)) return [];
+  const title = (text) => `${LEVEL_TEXT[level].name}: ${text}`;
+  return [
+    statsSection(title('桁数ごと'), '桁数', digits.map((d) => [book.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, book.digits[d]])),
+    statsSection(title('「ある」の問題'), '見抜く素数', primes.map((p) => [String(p), book.yes[p]])),
+    statsSection(title('「ない」の問題'), '種類', [['素数', book.no.prime], ['合成数', book.no.rough]]),
+  ];
+}
+
 function renderRecords() {
-  const answered = DIGITS.some((d) => state.digits[d].n);
+  const sections = Object.keys(LEVELS).flatMap(levelSections);
   const oldDrills = OLD_DRILL_PRIMES.filter((p) => state.drill[p].n);
-  if (!answered && !oldDrills.length) {
+  if (!sections.length && !oldDrills.length) {
     $('records-body').replaceChildren(
       h('p', { class: 'empty' }, 'まだ記録がありません。1問答えると、ここに正解率と平均時間が出ます。'),
       h('p', {}, h('a', { href: '#train' }, '練習をはじめる')),
@@ -448,9 +522,7 @@ function renderRecords() {
   }
   $('records-body').replaceChildren(...[
     h('p', { class: 'hint' }, '平均時間に時間切れは含みません。間違い直しは記録しません。'),
-    statsSection('桁数ごと', '桁数', DIGITS.map((d) => [state.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, state.digits[d]])),
-    statsSection('「ある」の問題', '見抜く素数', PRIMES.map((p) => [String(p), state.yes[p]])),
-    statsSection('「ない」の問題', '種類', [['素数', state.no.prime], ['合成数', state.no.rough]]),
+    ...sections,
     oldDrills.length ? statsSection('以前の素数別練習', '素数', oldDrills.map((p) => [String(p), state.drill[p]])) : null,
     renderReset(),
   ].filter(Boolean));
@@ -462,8 +534,8 @@ $('train-form').addEventListener('submit', (e) => {
   e.preventDefault();
   startNew();
 });
-$('preset-basic').addEventListener('click', () => applyPreset(BASIC_PRIMES));
-$('preset-all').addEventListener('click', () => applyPreset(PRIMES));
+$('preset-level').addEventListener('click', () => applyPreset(LEVEL_TEXT[state.level].presetPrimes));
+$('preset-all').addEventListener('click', () => applyPreset(LEVELS[state.level].primes));
 $('preset-none').addEventListener('click', () => applyPreset([]));
 $('tips-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -488,4 +560,5 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('hashchange', route);
 
 renderTip();
+renderProducts();
 route();

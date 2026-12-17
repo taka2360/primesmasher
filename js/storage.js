@@ -1,8 +1,18 @@
-import { BASIC_PRIMES, PRIMES } from './math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES } from './math.js';
 import { SET_SIZE } from './generator.js';
 
 export const STORAGE_KEY = 'primesmash-trainer:v1';
 export const DIGITS = [2, 3, 4, 5];
+/**
+ * primes は選べる素数、clear はクリアに必要な素数、skip は倍数を出さない素数。
+ * 上級の3桁は候補が9個しかないので、4桁から。
+ */
+export const LEVELS = {
+  basic: { digits: DIGITS, primes: PRIMES, clear: BASIC_PRIMES, skip: [], settings: { digits: 2, limit: 10 } },
+  advanced: {
+    digits: [4, 5], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
+  },
+};
 export const LIMITS = [0, 10, 5, 3];
 export const CLEAR_LIMIT = 3;
 export const CLEAR_SCORE = 18;
@@ -13,17 +23,29 @@ export const OLD_DRILL_PRIMES = [3, 7, 11, 13, 17, 19];
 const tally = () => ({ n: 0, ok: 0, timed: 0, ms: 0 });
 const tallies = (keys) => Object.fromEntries(keys.map((k) => [k, tally()]));
 
-export function createState() {
+/** 1つのレベルの成績・出題履歴・設定。 */
+function createBook({ digits, primes, clear, settings }) {
   return {
-    cleared: Object.fromEntries(DIGITS.map((d) => [d, false])),
-    digits: tallies(DIGITS),
-    yes: tallies(PRIMES),
+    cleared: Object.fromEntries(digits.map((d) => [d, false])),
+    digits: tallies(digits),
+    yes: tallies(primes),
     no: tallies(['prime', 'rough']),
-    drill: tallies(OLD_DRILL_PRIMES),
-    recent: Object.fromEntries(DIGITS.map((d) => [d, []])),
-    settings: { digits: 2, limit: 10, primes: [...BASIC_PRIMES] },
+    recent: Object.fromEntries(digits.map((d) => [d, []])),
+    settings: { ...settings, primes: [...clear] },
   };
 }
+
+/** 基本の成績は、上級を追加する前の保存データと同じ場所に置く。 */
+export function createState() {
+  return {
+    ...createBook(LEVELS.basic),
+    drill: tallies(OLD_DRILL_PRIMES),
+    level: 'basic',
+    advanced: createBook(LEVELS.advanced),
+  };
+}
+
+export const getBook = (state, level) => (level === 'advanced' ? state.advanced : state);
 
 const isCount = (x) => Number.isInteger(x) && x >= 0;
 
@@ -36,20 +58,26 @@ function restoreTallies(target, saved) {
   }
 }
 
+function restoreBook(book, saved, { digits, primes }) {
+  for (const group of ['digits', 'yes', 'no']) restoreTallies(book[group], saved?.[group]);
+  for (const d of digits) {
+    book.cleared[d] = saved?.cleared?.[d] === true;
+    const recent = saved?.recent?.[d];
+    if (Array.isArray(recent)) book.recent[d] = recent.filter(isCount).slice(-RECENT_SIZE);
+  }
+  const s = saved?.settings ?? {};
+  if (digits.includes(s.digits)) book.settings.digits = s.digits;
+  if (LIMITS.includes(s.limit)) book.settings.limit = s.limit;
+  if (Array.isArray(s.primes)) book.settings.primes = primes.filter((p) => s.primes.includes(p));
+}
+
 /** 保存データを項目ごとに検査し、壊れた部分だけ初期値に戻す。 */
 export function restoreState(saved) {
   const state = createState();
   if (!saved || typeof saved !== 'object') return state;
-  for (const group of ['digits', 'yes', 'no', 'drill']) restoreTallies(state[group], saved[group]);
-  for (const d of DIGITS) {
-    state.cleared[d] = saved.cleared?.[d] === true;
-    const recent = saved.recent?.[d];
-    if (Array.isArray(recent)) state.recent[d] = recent.filter(isCount).slice(-RECENT_SIZE);
-  }
-  const s = saved.settings ?? {};
-  if (DIGITS.includes(s.digits)) state.settings.digits = s.digits;
-  if (LIMITS.includes(s.limit)) state.settings.limit = s.limit;
-  if (Array.isArray(s.primes)) state.settings.primes = PRIMES.filter((p) => s.primes.includes(p));
+  restoreTallies(state.drill, saved.drill);
+  for (const level of Object.keys(LEVELS)) restoreBook(getBook(state, level), getBook(saved, level), LEVELS[level]);
+  if (Object.hasOwn(LEVELS, saved.level)) state.level = saved.level;
   return state;
 }
 
@@ -71,16 +99,16 @@ export function saveState(storage, state) {
   }
 }
 
-export function rememberNumber(state, digits, n) {
-  state.recent[digits] = [...state.recent[digits].filter((x) => x !== n), n].slice(-RECENT_SIZE);
+export function rememberNumber(book, digits, n) {
+  book.recent[digits] = [...book.recent[digits].filter((x) => x !== n), n].slice(-RECENT_SIZE);
 }
 
 /**
  * group は「ある」なら選んだ素数のうち最小の約数、「ない」なら 'prime' か 'rough'。
  * ms は回答時間。時間切れは null で、平均時間には含めない。
  */
-export function recordAnswer(state, { digits, answer, group, correct, ms }) {
-  for (const t of [state.digits[digits], (answer ? state.yes : state.no)[group]]) {
+export function recordAnswer(book, { digits, answer, group, correct, ms }) {
+  for (const t of [book.digits[digits], (answer ? book.yes : book.no)[group]]) {
     t.n += 1;
     if (correct) t.ok += 1;
     if (ms !== null) {
@@ -90,12 +118,12 @@ export function recordAnswer(state, { digits, answer, group, correct, ms }) {
   }
 }
 
-export const coversBasics = (primes) => BASIC_PRIMES.every((p) => primes.includes(p));
+export const coversLevel = (level, primes) => LEVELS[level].clear.every((p) => primes.includes(p));
 
-/** 2〜19をすべて含む3秒設定の20問セットだけが、クリアの対象。 */
-export function finishSet(state, { retry, digits, limit, primes, total, correct }) {
+/** そのレベルの素数をすべて含む、3秒設定の20問セットだけがクリアの対象。 */
+export function finishSet(state, { level, retry, digits, limit, primes, total, correct }) {
   const clear = !retry && limit === CLEAR_LIMIT && total === SET_SIZE
-    && correct >= CLEAR_SCORE && coversBasics(primes);
-  if (clear) state.cleared[digits] = true;
+    && correct >= CLEAR_SCORE && coversLevel(level, primes);
+  if (clear) getBook(state, level).cleared[digits] = true;
   return clear;
 }

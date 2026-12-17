@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRIMES, checkDivisibility, eliminateForThree, factorize } from '../js/math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, checkDivisibility, eliminateForThree, factorize } from '../js/math.js';
 
 const MAX = 99999;
+const ALL = [...BASIC_PRIMES, ...ADVANCED_PRIMES];
 const composite = new Uint8Array(MAX + 1);
 for (let i = 2; i * i <= MAX; i++) {
   if (!composite[i]) for (let j = i * i; j <= MAX; j += i) composite[j] = 1;
@@ -18,11 +19,11 @@ test('全数で素因数の積が元に戻り、各因数が素数', () => {
 
 test('全数で見抜き方の結論が割り算と一致し、有限回で終わる', () => {
   for (let n = 10; n <= MAX; n++) {
-    for (const p of PRIMES) {
+    for (const p of ALL) {
       const c = checkDivisibility(n, p);
       if (c.divisible !== (n % p === 0)) assert.fail(`${n} / ${p}`);
       if (c.kind === 'reduce') {
-        assert.ok(c.steps.length <= 4 && c.final < 100, `${n} / ${p}`);
+        assert.ok(c.steps.length <= 5 && c.final < 100, `${n} / ${p}`);
         for (const s of c.steps) {
           assert.ok(s.scope.includes(p));
           for (const q of s.scope) if ((s.value % q === 0) !== (n % q === 0)) assert.fail(`${n} scope ${q}`);
@@ -34,7 +35,7 @@ test('全数で見抜き方の結論が割り算と一致し、有限回で終�
 
 test('式の文字列を計算すると表示値になる', () => {
   for (let n = 10; n <= MAX; n += 7) {
-    for (const p of PRIMES.slice(3)) {
+    for (const p of ALL.slice(3)) {
       for (const { expr, value } of checkDivisibility(n, p).steps) {
         const total = expr.replaceAll('−', '+ -').split('+').reduce((sum, term) => {
           const compact = term.replaceAll(' ', '');

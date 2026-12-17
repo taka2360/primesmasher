@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASIC_PRIMES, PRIMES } from '../js/math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES } from '../js/math.js';
 import { createState, finishSet, loadState, recordAnswer, rememberNumber, saveState, STORAGE_KEY } from '../js/storage.js';
 
-const result = { retry: false, digits: 4, limit: 3, primes: BASIC_PRIMES, total: 20, correct: 18 };
+const result = { level: 'basic', retry: false, digits: 4, limit: 3, primes: BASIC_PRIMES, total: 20, correct: 18 };
 const fakeStorage = (value = null) => {
   const data = { [STORAGE_KEY]: value };
   return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
@@ -20,6 +20,22 @@ test('2〜19を含む3秒の通常セットで、18問以上のときだけク�
     assert.equal(finishSet(state, { ...result, primes }), true);
     assert.equal(state.cleared[4], true);
   }
+});
+
+test('上級のクリアと成績は、基本と別に保存する', () => {
+  const state = createState();
+  const advanced = { ...result, level: 'advanced', primes: ADVANCED_PRIMES };
+  assert.equal(finishSet(state, { ...advanced, primes: ADVANCED_PRIMES.slice(1) }), false);
+  assert.equal(finishSet(state, advanced), true);
+  assert.deepEqual([state.cleared[4], state.advanced.cleared[4]], [false, true]);
+  state.level = 'advanced';
+  state.advanced.settings = { digits: 5, limit: 3, primes: [23, 97] };
+  recordAnswer(state.advanced, { digits: 4, answer: true, group: 97, correct: true, ms: 900 });
+  rememberNumber(state.advanced, 4, 9409);
+  assert.equal(state.digits[4].n, 0);
+  const storage = fakeStorage();
+  saveState(storage, state);
+  assert.deepEqual(loadState(storage), state);
 });
 
 test('記録を種類ごとに分ける', () => {
@@ -53,11 +69,13 @@ test('統合前の保存データから記録を引き継ぐ', () => {
   for (const kept of [state.digits[4], state.yes[7], state.no.prime, state.drill[7]]) assert.deepEqual(kept, t);
   assert.equal(state.cleared[4], true);
   assert.equal(state.yes[59].n, 0);
+  assert.equal(state.level, 'basic');
+  assert.deepEqual(state.advanced, createState().advanced);
   assert.deepEqual(state.settings, { digits: 4, limit: 3, primes: [...BASIC_PRIMES] });
 });
 
 test('壊れた保存データや使えないストレージでも起動する', () => {
-  for (const bad of ['{', 'null', '[]', '1', '{"digits":{"4":{"n":-1}},"recent":{"4":"x"},"cleared":1,"settings":{"primes":7}}']) {
+  for (const bad of ['{', 'null', '[]', '1', '{"advanced":3,"level":"toString"}', '{"digits":{"4":{"n":-1}},"recent":{"4":"x"},"cleared":1,"settings":{"primes":7}}']) {
     assert.deepEqual(loadState(fakeStorage(bad)), createState(), bad);
   }
   const blocked = { getItem() { throw new Error(); }, setItem() { throw new Error(); } };
