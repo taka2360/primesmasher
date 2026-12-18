@@ -6,11 +6,14 @@ export const STORAGE_KEY = 'primesmash-trainer:v1';
 export const OLD_DIGITS = 5;
 /**
  * primes は選べる素数、clear はクリアに必要な素数、skip は倍数を出さない素数。
+ * old は以前このレベルで選べた素数。新しい記録は増えないが、残っている成績は表示する。
  * ゲームの上限は9999。上級の3桁は候補が9個しかないので、4桁だけにする。
- * 暗記は3桁と4桁を混ぜて出すが、記録は4桁の欄にまとめる。
+ * 暗記は3桁と4桁を混ぜて出すが、記録は4桁の欄にまとめる。2〜13の倍数は出さない。
  */
 export const LEVELS = {
-  basic: { digits: [2, 3, 4], primes: PRIMES, clear: BASIC_PRIMES, skip: [], settings: { digits: 2, limit: 10 } },
+  basic: {
+    digits: [2, 3, 4], primes: PRIMES, clear: BASIC_PRIMES, skip: [], old: [17, 19], settings: { digits: 2, limit: 10 },
+  },
   advanced: {
     digits: [4], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
   },
@@ -31,12 +34,12 @@ const tally = () => ({ n: 0, ok: 0, timed: 0, ms: 0 });
 const tallies = (keys) => Object.fromEntries(keys.map((k) => [k, tally()]));
 
 /** 1つのレベルの成績・出題履歴・設定。 */
-function createBook({ digits: current, primes, clear, settings }) {
+function createBook({ digits: current, primes, clear, old = [], settings }) {
   const digits = [...current, OLD_DIGITS];
   return {
     cleared: Object.fromEntries(digits.map((d) => [d, false])),
     digits: tallies(digits),
-    yes: tallies(primes),
+    yes: tallies([...primes, ...old]),
     no: tallies(['prime', 'rough']),
     recent: Object.fromEntries(digits.map((d) => [d, []])),
     settings: { ...settings, primes: [...clear] },

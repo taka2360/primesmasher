@@ -10,14 +10,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261218b">
+  <link rel="stylesheet" href="style.css?v=20261218c">
   <!-- 更新したら v を変える。古いキャッシュのJSと新しいHTMLが混ざらないようにするため -->
   <script type="importmap">
   {
     "imports": {
-      "./js/math.js": "./js/math.js?v=20261218b",
-      "./js/generator.js": "./js/generator.js?v=20261218b",
-      "./js/storage.js": "./js/storage.js?v=20261218b"
+      "./js/math.js": "./js/math.js?v=20261218c",
+      "./js/generator.js": "./js/generator.js?v=20261218c",
+      "./js/storage.js": "./js/storage.js?v=20261218c"
     }
   }
   </script>
@@ -91,30 +91,23 @@
             </table>
           </li>
           <li>
-            <h3>17 <small>下2桁から、上2桁×2 を引く</small></h3>
-            <p>元の数に戻って、まん中で区切る。マイナスは無視していい。</p>
-            <p class="example">59 − 68×2 = −77</p>
-          </li>
-          <li>
-            <h3>19 <small>下3桁から、千の位×7 を引く</small></h3>
-            <p>出た数の下2桁に、百の位×5 を足す。</p>
-            <p class="example">859 − 6×7 = 817、17 + 8×5 = 57 = 19×3 で「ある」</p>
+            <h3>17〜97 <small>上級: 覚えた数か見る</small></h3>
+            <p>2〜13で割れなかった合成数は、4桁までで201個だけ。計算せず、一覧を覚えて見分ける。</p>
+            <p class="example">6859 = 19×19×19 は覚えた数なので、上級なら「ある」</p>
           </li>
         </ol>
-        <p>3桁の数なら、千の位の引き算を飛ばします。最後まで割れなければ「ない」です。</p>
-        <h3 class="known-title">最後に見分ける2桁の倍数</h3>
-        <p>調べている素数の行だけを見ます。17 を調べて 51 になったら「ある」です。</p>
+        <p>3桁の数なら、千の位の引き算を飛ばします。基本は 7, 11, 13 まで割れなければ「ない」です。</p>
+        <h3 class="known-title">最後に見分ける倍数</h3>
+        <p>調べている素数の行だけを見ます。下3桁の引き算のあとは、999 なら 99 + 9×2 = 117 のように 117 までになるので、そこまでの倍数を覚えます。</p>
         <table class="known">
           <tbody>
-            <tr><th scope="row">7</th><td>九九と、70, 77, 84, <strong>91</strong>, 98</td></tr>
-            <tr><th scope="row">11</th><td>ゾロ目</td></tr>
-            <tr><th scope="row">13</th><td>13, 26, 39, 52, 65, 78, <strong>91</strong></td></tr>
-            <tr><th scope="row">17</th><td>17, 34, 51, 68, 85</td></tr>
-            <tr><th scope="row">19</th><td>19, 38, 57, 76, 95</td></tr>
+            <tr><th scope="row">7</th><td>九九と、70, 77, 84, <strong>91</strong>, 98, 105, 112</td></tr>
+            <tr><th scope="row">11</th><td>ゾロ目と、110</td></tr>
+            <tr><th scope="row">13</th><td>13, 26, 39, 52, 65, 78, <strong>91</strong>, 104, 117</td></tr>
           </tbody>
         </table>
-        <p>迷ったら 2, 3, 5 で割ります。51 は3で割ると 17 なので、17の倍数です。2, 3, 5 で割れない 91 = 7×13 は、見落としやすいので覚えます。</p>
-        <p>まだ3桁なら同じ計算をもう一度。0になったら割り切れます。</p>
+        <p>迷ったら 2, 3, 5 で割ります。105 は5で割ると 21 なので、7の倍数です。2, 3, 5 で割れない 91 = 7×13 は、見落としやすいので覚えます。</p>
+        <p>117 より大きければ同じ計算をもう一度。0になったら割り切れます。マイナスは外して考えます。</p>
       </section>
 
       <section class="tips-try">
@@ -147,8 +140,8 @@
       </section>
 
       <section class="tips-more">
-        <h2>2〜19で割れなかったら</h2>
-        <p>528 以下なら素数です。529 = 23×23 から先は、2021 = 43×47 のような合成数もあります。ここからが上級です。</p>
+        <h2>2〜13で割れなかったら</h2>
+        <p>288 以下なら素数です。289 = 17×17 から先は、2021 = 43×47 や 4913 = 17×17×17 のような合成数もあります。ここからが上級です。</p>
 
         <h2>上級は、一の位が1か9の素数から</h2>
         <p>近い10の倍数を見れば、計算を思い出せます。29 は 30 に近いので3倍、41 は 40 に近いので4倍です。一の位が9の素数なら足し、1の素数なら引きます。</p>
@@ -167,8 +160,8 @@
           <li>4891 = 70×70 − 9 = 67×73</li>
         </ul>
 
-        <h2>覚えてしまう153個</h2>
-        <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は153個だけです。よく間違える数から覚えるのが近道です。練習のレベルを「暗記」にすると、この153個だけを出題します。</p>
+        <h2>覚えてしまう201個</h2>
+        <p>素因数が100未満なら、4桁までの数で2〜13で割れない合成数は、17〜97だけでできた201個だけです。上級の「ある」はこの中の4桁の数です。よく間違える数から覚えるのが近道です。練習のレベルを「暗記」にすると、この201個だけを出題します。</p>
         <details>
           <summary>一覧を見る</summary>
           <dl class="products" id="products"></dl>
@@ -224,6 +217,6 @@
   </main>
 
   <footer id="footer"><p>個人が作った非公式の練習サイトです。Panasonic とは関係ありません。</p></footer>
-  <script type="module" src="js/app.js?v=20261218b"></script>
+  <script type="module" src="js/app.js?v=20261218c"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ const fakeStorage = (value = null) => {
   return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
 };
 
-test('2〜19を含む3秒の通常セットで、18問以上のときだけクリア', () => {
+test('2〜13を含む3秒の通常セットで、18問以上のときだけクリア', () => {
   for (const change of [{ correct: 17 }, { retry: true }, { limit: 5 }, { limit: 0 }, { total: 18 }, { primes: [7, 11] }]) {
     const state = createState();
     assert.equal(finishSet(state, { ...result, ...change }), false, JSON.stringify(change));

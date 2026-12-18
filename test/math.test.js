@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADVANCED_PRIMES, BASIC_PRIMES, FLOW, checkDivisibility, eliminateForThree, factorize, getMethod } from '../js/math.js';
+import {
+  ADVANCED_PRIMES, BASIC_PRIMES, FLOW, MEMORY_NUMBERS, checkDivisibility, eliminateForThree, factorize, getMethod, knownMax,
+} from '../js/math.js';
 
 const MAX = 9999;
 const ALL = [...BASIC_PRIMES, ...ADVANCED_PRIMES];
@@ -23,7 +25,7 @@ test('全数で見抜き方の結論が割り算と一致し、有限回で終�
       const c = checkDivisibility(n, p);
       if (c.divisible !== (n % p === 0)) assert.fail(`${n} / ${p}`);
       if (c.kind === 'reduce') {
-        assert.ok(c.steps.length <= 5 && c.final < 100, `${n} / ${p}`);
+        assert.ok(c.steps.length <= 5 && c.final <= knownMax(p), `${n} / ${p}`);
         for (const s of c.steps) {
           assert.ok(s.scope.includes(p));
           // 解説の「なぜ」で使う数が、p の倍数になっている
@@ -74,8 +76,16 @@ test('下3桁で区切れない素数は、残りの縮め方だけで判定す�
   assert.throws(() => getMethod(101), RangeError);
 });
 
-test('見る順番は2〜19をすべて含み、7, 11, 13 は最初の引き算を共有する', () => {
+test('見る順番は基本の2〜13で、上級は17から。7, 11, 13 は最初の引き算を共有する', () => {
   assert.deepEqual(FLOW.flat().sort((a, b) => a - b), BASIC_PRIMES);
+  assert.deepEqual(ADVANCED_PRIMES.slice(0, 2), [17, 19]);
+  // 4桁までで2〜13で割れない合成数は、17〜97だけの積201個(素因数が100以上のものは出題しない)
+  for (let n = 10; n <= MAX; n++) {
+    const f = factorize(n);
+    const memorized = f.length > 1 && f[0] >= 17 && f.at(-1) <= 97;
+    if (memorized !== MEMORY_NUMBERS.includes(n)) assert.fail(String(n));
+  }
+  assert.equal(MEMORY_NUMBERS.length, 201);
   for (let n = 1000; n <= MAX; n++) {
     const [seven, eleven, thirteen] = [7, 11, 13].map((p) => checkDivisibility(n, p).steps[0].value);
     assert.ok(seven === eleven && eleven === thirteen);
@@ -84,7 +94,8 @@ test('見る順番は2〜19をすべて含み、7, 11, 13 は最初の引き算�
 
 test('見抜き方のページに載せた 6859 の例', () => {
   const values = (p) => checkDivisibility(6859, p).steps.map((s) => s.value);
-  assert.deepEqual([7, 11, 13, 17, 19].map(values), [[853, 69], [853, 61], [853, 21], [-77], [817, 57]]);
+  assert.deepEqual([7, 11, 13].map(values), [[853, 69], [853, 61], [853, 21]]);
+  assert.ok(MEMORY_NUMBERS.includes(6859));
   let easy = 0;
   let all = 0;
   for (let n = 1000; n <= MAX; n++) {
@@ -94,10 +105,10 @@ test('見抜き方のページに載せた 6859 の例', () => {
   assert.equal(Math.round((easy / all) * 10), 9);
 });
 
-test('2桁の倍数は2, 3, 5で割ると、素数そのものか 49, 77, 91 だけが残る', () => {
+test('117 までの 7, 11, 13 の倍数は2, 3, 5で割ると、素数そのものか 49, 77, 91 だけが残る', () => {
   const left = new Set();
-  for (const p of [7, 11, 13, 17, 19]) {
-    for (let n = p; n < 100; n += p) {
+  for (const p of [7, 11, 13]) {
+    for (let n = p; n <= knownMax(p); n += p) {
       const rest = factorize(n).filter((q) => q > 5).reduce((a, b) => a * b, 1);
       if (rest !== p) left.add(rest);
     }

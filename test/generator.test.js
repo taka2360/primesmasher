@@ -31,10 +31,10 @@ function verify(set, digits, primes) {
   }
 }
 
-const extreme = Object.fromEntries(PRIMES.map((p) => [p, { n: 1000, ok: p === 19 ? 0 : 1000 }]));
+const extreme = Object.fromEntries(PRIMES.map((p) => [p, { n: 1000, ok: p === 13 ? 0 : 1000 }]));
 const push = (recent, set) => [...recent, ...set.map((q) => q.n)].slice(-100);
 
-test('基本の8個と全11個で、2〜4桁のセットが常に条件を満たす', () => {
+test('基本の6個と全9個で、2〜4桁のセットが常に条件を満たす', () => {
   for (const primes of [BASIC_PRIMES, PRIMES]) {
     for (const digits of [2, 3, 4]) {
       const rng = seeded(digits);
@@ -58,7 +58,7 @@ test('素数のあらゆる組み合わせで、出題できるか事前に断�
       else if (digits > 2) assert.equal(primes.length, 0, `${digits}桁 ${primes}`);
     }
   }
-  assert.equal(canGenerate(2, [19]), false);
+  assert.equal(canGenerate(2, [13]), false);
   assert.equal(canGenerate(2, [7]), true);
 });
 
@@ -90,7 +90,7 @@ test('全候補が出題済みでも破綻せず、古い数から使う', () =>
   }
 });
 
-test('4桁の基本8個では、直近100問の数を避ける', () => {
+test('4桁の基本6個では、直近100問の数を避ける', () => {
   const rng = seeded(9);
   let recent = [];
   for (let i = 0; i < 200; i++) {
@@ -117,7 +117,7 @@ test('差し替え問題は答えが同じで、セット内と重複しない',
   }
 });
 
-test('上級は2〜19の倍数を出さず、履歴の数も避ける', () => {
+test('上級は2〜13の倍数を出さず、履歴の数も避ける', () => {
   for (const digits of [4]) {
     const rng = seeded(digits);
     let recent = [];
@@ -136,17 +136,18 @@ test('上級は2〜19の倍数を出さず、履歴の数も避ける', () => {
       assert.ok(BASIC_PRIMES.every((q) => next.n % q));
     }
   }
-  assert.equal(canGenerate(3, ADVANCED_PRIMES, BASIC_PRIMES), false);
 });
 
-test('4桁までで2〜19で割れない合成数は、23〜97どうしの積153個だけ', () => {
-  const products = ADVANCED_PRIMES.flatMap((p) => ADVANCED_PRIMES.filter((q) => q >= p).map((q) => p * q));
+test('4桁までで2〜13で割れない合成数は、覚える201個だけ', () => {
   const found = [3, 4].flatMap((d) => getPools(d, BASIC_PRIMES).rough);
-  assert.equal(products.length, 153);
-  assert.deepEqual(products.sort((a, b) => a - b), found);
+  assert.equal(MEMORY_NUMBERS.length, 201);
+  assert.deepEqual(MEMORY_NUMBERS, found);
+  // 上級の「ある」は、そのうち4桁の数
+  const yes = Object.values(getPools(4, ADVANCED_PRIMES, BASIC_PRIMES).yes).flat().sort((a, b) => a - b);
+  assert.deepEqual(yes, MEMORY_NUMBERS.filter((n) => n >= 1000));
 });
 
-test('暗記は153個と同じ桁の素数を10問ずつ出し、苦手な数を多く出す', () => {
+test('暗記は覚える201個と同じ桁の素数を10問ずつ出し、苦手な数を多く出す', () => {
   const rng = seeded(11);
   let recent = [];
   for (let i = 0; i < 100; i++) {
@@ -159,7 +160,7 @@ test('暗記は153個と同じ桁の素数を10問ずつ出し、苦手な数を
       assert.ok(MEMORY_NUMBERS.includes(q.n));
       assert.equal(q.group, factorize(q.n)[0]);
     }
-    for (const q of no) assert.ok(factorize(q.n).length === 1 && q.n >= 529 && q.n <= 9999 && q.group === 'prime');
+    for (const q of no) assert.ok(factorize(q.n).length === 1 && q.n >= 289 && q.n <= 9999 && q.group === 'prime');
     // 桁数だけで答えがわからない
     const digitsOf = (qs) => qs.map((q) => String(q.n).length).sort().join();
     assert.equal(digitsOf(yes), digitsOf(no));

@@ -1,22 +1,34 @@
-export const BASIC_PRIMES = [2, 3, 5, 7, 11, 13, 17, 19];
+export const BASIC_PRIMES = [2, 3, 5, 7, 11, 13];
 /** 基本の素数と同じ「下3桁で区切る」計算で、ついでにわかる素数。 */
 export const BONUS_PRIMES = [37, 53, 59];
 export const PRIMES = [...BASIC_PRIMES, ...BONUS_PRIMES];
-/** 上級で扱う、20以上100未満の素数。 */
-export const ADVANCED_PRIMES = [23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
+/**
+ * 上級で扱う、17以上100未満の素数。計算より、倍数(MEMORY_NUMBERS)を覚えて見分ける。
+ * 17, 19 は以前は基本だった。
+ */
+export const ADVANCED_PRIMES = [17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
 
 /**
- * 暗記モードで覚える数。23〜97どうしの積で、4桁までの数のうち2〜19で割れない合成数はこれで全部(153個)。
+ * 暗記モードで覚える数。4桁までで2〜13で割れず、素因数がすべて17〜97の合成数(201個)。
+ * 17×17×17 = 4913 のように、3つの積もある。
  */
-export const MEMORY_NUMBERS = ADVANCED_PRIMES
-  .flatMap((p) => ADVANCED_PRIMES.filter((q) => q >= p).map((q) => p * q))
-  .sort((a, b) => a - b);
+export const MEMORY_NUMBERS = Array.from({ length: 9999 }, (_, i) => i + 1).filter((n) => {
+  const factors = factorize(n);
+  return factors.length > 1 && factors[0] >= ADVANCED_PRIMES[0] && factors.at(-1) <= ADVANCED_PRIMES.at(-1);
+});
 
 /**
  * 3秒で見る順番。同じ引き算を使い回せる 7, 11, 13 は1回で調べる。
  * 4桁までの「ある」の約9割は、最初の2組(2, 5 と 3)で決まる。
+ * ここまでで割れなければ、上級では MEMORY_NUMBERS を覚えて見分ける。
  */
-export const FLOW = [[2, 5], [3], [7, 11, 13], [17], [19]];
+export const FLOW = [[2, 5], [3], [7, 11, 13]];
+
+/**
+ * 縮めるのをやめて、倍数を覚えて見分ける上限。
+ * 7, 11, 13 は下3桁の引き算のあと、最大で 99 + 9×2 = 117 になるので、117 までの倍数を覚える。
+ */
+export const knownMax = (p) => ([7, 11, 13].includes(p) ? 117 : 99);
 
 export function factorize(n) {
   const factors = [];
@@ -120,7 +132,7 @@ export function checkDivisibility(n, p) {
   const { cut, rest } = getMethod(p);
   const steps = [];
   let value = n;
-  while (value >= 100) {
+  while (value > knownMax(p)) {
     const step = value >= 1000 && cut && !steps.length
       ? reduce(value, 3, cut.times, cut.scope)
       : reduce(value, rest.size, rest.times, [p]);

@@ -153,7 +153,7 @@ export function replaceQuestion({
 const digitsOf = (n) => String(n).length;
 const memoryPrimeCache = new Map();
 
-/** 暗記の「ない」に使う素数。「ある」と見た目で区別できないよう、最小の積 529 以上で桁をそろえる。 */
+/** 暗記の「ない」に使う素数。「ある」と見た目で区別できないよう、最小の積 289 以上で桁をそろえる。 */
 function memoryPrimes(digits) {
   if (!memoryPrimeCache.has(digits)) {
     const from = Math.max(MEMORY_NUMBERS[0], 10 ** (digits - 1));
@@ -177,7 +177,7 @@ function takeWeighted(pool, used, recent, weightOf, rng) {
 }
 
 /**
- * 暗記モード: 「ある」は153個から、間違えた数・まだ出ていない数ほど多く出す。
+ * 暗記モード: 「ある」は覚える201個から、間違えた数・まだ出ていない数ほど多く出す。
  * 「ない」は「ある」と同じ桁の素数を同じ数だけ出し、桁数で答えがわからないようにする。
  * stats は数ごとの成績。
  */

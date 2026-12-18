@@ -1,5 +1,5 @@
 import {
-  ADVANCED_PRIMES, BASIC_PRIMES, FLOW, MEMORY_NUMBERS, PRIMES, checkDivisibility, factorize, getMethod,
+  ADVANCED_PRIMES, BASIC_PRIMES, FLOW, MEMORY_NUMBERS, PRIMES, checkDivisibility, factorize, getMethod, knownMax,
 } from './math.js';
 import {
   canGenerate, generateMemorySet, generateSet, getPools, replaceMemoryQuestion, replaceQuestion,
@@ -21,22 +21,22 @@ const TABS = ['train', 'tips', 'records'];
 const VIEWS = [...TABS, 'play', 'result'];
 const LEVEL_TEXT = {
   basic: {
-    name: '基本', range: '2〜19', preset: '19まで', presetPrimes: BASIC_PRIMES,
-    title: '19以下の素因数はある?',
+    name: '基本', range: '2〜13', preset: '13まで', presetPrimes: BASIC_PRIMES,
+    title: '13以下の素因数はある?',
     note: '37, 53, 59 は、ほかの素数と同じように下3桁で区切って調べられます。',
-    clear: '19までを全部選び',
+    clear: '13までを全部選び',
   },
   advanced: {
-    // 一の位が1か9の素数は、同じ形の計算で見分けられるので最初の一歩に向く。
-    name: '上級', range: '23〜97', preset: '一の位が1か9', presetPrimes: ADVANCED_PRIMES.filter((p) => [1, 9].includes(p % 10)),
-    title: '23〜97の素因数はある?',
-    note: '2〜19で割れる数は出ません。「ない」は必ず素数です。',
-    clear: '23〜97を全部選び',
+    // 17, 19 は倍数が多いので、まずここから覚える。
+    name: '上級', range: '17〜97', preset: '17, 19', presetPrimes: [17, 19],
+    title: '17〜97の素因数はある?',
+    note: '2〜13で割れる数は出ません。「ない」は必ず素数です。「ある」は、見抜き方のページにある覚える数のうち4桁の数です。',
+    clear: '17〜97を全部選び',
   },
   memory: {
     name: '暗記', range: `${MEMORY_NUMBERS.length}個`,
-    title: '23〜97の素因数はある?',
-    note: `4桁までで2〜19で割れない合成数は、23〜97どうしの積${MEMORY_NUMBERS.length}個だけです。「ある」はこの${MEMORY_NUMBERS.length}個から、「ない」は同じ桁の素数から出ます。間違えた数、まだ出ていない数ほど多く出ます。`,
+    title: '17〜97の素因数はある?',
+    note: `4桁までで2〜13で割れない合成数は、17〜97だけでできた${MEMORY_NUMBERS.length}個だけです。「ある」はこの${MEMORY_NUMBERS.length}個から、「ない」は同じ桁の素数から出ます。間違えた数、まだ出ていない数ほど多く出ます。`,
     clear: '暗記で',
   },
 };
@@ -394,8 +394,9 @@ function openTips() {
   if (!session) return;
   const replaced = session.phase === 'question' && !session.retry;
   pause();
-  if (isMemory(session.level)) {
-    $('play-tips-note').textContent = `覚える${MEMORY_NUMBERS.length}個。この中にあれば「ある」、なければ「ない」。${replaced ? '見ていた問題は、別の数に差し替わります。' : ''}`;
+  if (session.level !== 'basic') {
+    const where = isMemory(session.level) ? 'この中' : '選んだ素数の行';
+    $('play-tips-note').textContent = `覚える${MEMORY_NUMBERS.length}個。${where}にあれば「ある」、なければ「ない」。${replaced ? '見ていた問題は、別の数に差し替わります。' : ''}`;
     $('play-tips-body').replaceChildren(productList());
     $('play-tips').showModal();
     $('play-tips').scrollTop = 0;
@@ -423,7 +424,7 @@ function factorText(n) {
 }
 
 function primesText(primes) {
-  return primes.length === ADVANCED_PRIMES.length ? '23〜97の素数' : primes.join(', ');
+  return primes.length === ADVANCED_PRIMES.length ? '17〜97の素数' : primes.join(', ');
 }
 
 function verdictText(n, primes) {
@@ -477,6 +478,15 @@ function trailLines(checks) {
   ].filter(Boolean);
 }
 
+/** 覚えた数の一覧にあるかを見る1行。primes のどれかで割れれば「ある」。 */
+function memoryLine(n, primes) {
+  const known = MEMORY_NUMBERS.includes(n);
+  const hit = known && primes.some((p) => n % p === 0);
+  return h('div', { class: hit ? 'line hit' : 'line' },
+    h('span', {}, known ? `${n} = ${factorize(n).join('×')}` : `${n} は覚えた数にない`),
+    verdictMark(hit));
+}
+
 /** 見る順番どおりに調べ、割れる素数が見つかったところで止める。 */
 function renderTrail(n, primes) {
   const flow = FLOW.map((group) => group.filter((p) => primes.includes(p))).filter((group) => group.length);
@@ -501,14 +511,16 @@ function renderFeedback({ n }, correct, timedOut, ms) {
   let label = '× 不正解';
   if (correct) label = '○ 正解';
   else if (timedOut) label = '× 時間切れ';
-  $('feedback').replaceChildren(
+  $('feedback').replaceChildren(...[
     h('p', { class: correct ? 'verdict ok' : 'verdict ng' },
       h('span', {}, label, ms === null ? null : h('span', { class: 'time' }, timeLabel(ms)))),
     h('p', { class: 'factors' }, factorText(n)),
     h('p', {}, verdictText(n, primes)),
-    // 上級は順番に見るには素数が多すぎるので、割れる素数だけを説明する
-    renderTrail(n, level !== 'basic' && hit ? [hit] : primes),
-  );
+    // 上級と暗記は覚えた数かを見る。上級は、割れる素数の計算も添える
+    level === 'basic' ? renderTrail(n, primes) : h('dl', { class: 'trail' },
+      h('div', hit ? { class: 'hit' } : {}, h('dt', {}, '暗記'), h('dd', {}, memoryLine(n, primes)))),
+    level === 'advanced' && hit ? h('details', {}, h('summary', {}, `${hit} の計算で確かめる`), renderTrail(n, [hit])) : null,
+  ].filter(Boolean));
 }
 
 /* ---------- 結果 ---------- */
@@ -577,7 +589,7 @@ function methodRows(p) {
     ];
   }
   const { cut, rest } = getMethod(p);
-  const multiples = Array.from({ length: Math.floor(99 / p) }, (_, i) => p * (i + 1));
+  const multiples = Array.from({ length: Math.floor(knownMax(p) / p) }, (_, i) => p * (i + 1));
   const hundreds = `下2桁${rest.times > 0 ? 'に' : 'から'} ${signed(rest.times, '百の位')}。`;
   return [
     cut && ['4桁', `下3桁${cut.times > 0 ? 'に' : 'から'} ${signed(cut.times, '千の位')}。`],
@@ -585,7 +597,7 @@ function methodRows(p) {
     [cut || rest.size === 2 ? '3桁' : '3桁と4桁', rest.size === 1
       ? `一の位を切り離し、残り${rest.times > 0 ? 'に' : 'から'} ${signed(rest.times, '一の位')}。`
       : hundreds],
-    ['2桁', `${multiples.join(', ')} なら割れる。`],
+    [knownMax(p) > 99 ? `${knownMax(p)}まで` : '2桁', `${multiples.join(', ')} なら割れる。`],
   ].filter(Boolean);
 }
 
@@ -693,7 +705,7 @@ function renderTipPrimes() {
   }
 }
 
-/** 入れた数を、2〜19の順番どおりに調べて見せる。 */
+/** 入れた数を、2〜13の順番どおりに調べ、割れなければ覚えた数かを見せる。 */
 function renderTry() {
   const input = $('tips-number');
   // 日本語キーボードの全角数字も受け付ける
@@ -708,30 +720,34 @@ function renderTry() {
   }
   input.value = n;
   const hit = BASIC_PRIMES.some((p) => n % p === 0);
-  const isPrime = factorize(n).length === 1;
+  const known = MEMORY_NUMBERS.includes(n);
+  let answer = '答えは「ない」';
+  if (hit) answer = '答えは「ある」';
+  else if (known) answer = '基本では「ない」、上級では「ある」';
   $('tips-result').replaceChildren(...[
     renderTrail(n, BASIC_PRIMES),
-    h('p', { class: hit ? 'answer hit' : 'answer' }, h('strong', {}, hit ? '答えは「ある」' : '答えは「ない」'), factorText(n)),
-    !hit && !isPrime ? h('details', {}, h('summary', {}, '上級の素数で調べる'),
-      renderTrail(n, ADVANCED_PRIMES.filter((p) => n % p === 0).slice(0, 1))) : null,
+    // 2〜13で割れなければ、上級は覚えた数かを見る
+    hit ? null : h('dl', { class: 'trail' }, h('div', known ? { class: 'hit' } : {},
+      h('dt', {}, '上級'), h('dd', {}, memoryLine(n, ADVANCED_PRIMES)))),
+    h('p', { class: hit || known ? 'answer hit' : 'answer' }, h('strong', {}, answer), factorText(n)),
   ].filter(Boolean));
 }
 
 function randomTry() {
   const pools = getPools(4, BASIC_PRIMES);
   // 2, 3, 5 ですぐ終わる数は避け、順番を最後のほうまでたどれる数を出す
-  const groups = [...[7, 11, 13, 17, 19].map((p) => pools.yes[p]), pools.prime, pools.rough];
+  const groups = [...[7, 11, 13].map((p) => pools.yes[p]), pools.prime, pools.rough];
   const pool = groups[Math.floor(Math.random() * groups.length)];
   $('tips-number').value = pool[Math.floor(Math.random() * pool.length)];
   renderTry();
 }
 
-/** 23〜97どうしの積。4桁までなら、2〜19で割れない合成数はこれで全部。 */
+/** 覚える数を、最小の素因数ごとに並べる。4桁までなら、2〜13で割れない合成数はこれで全部。 */
 function productRows() {
   return ADVANCED_PRIMES.map((p) => h('div', {},
     h('dt', {}, String(p)),
-    h('dd', {}, ADVANCED_PRIMES.filter((q) => q >= p).map((q) => h('span', {},
-      String(p * q), h('small', {}, `×${q}`))))));
+    h('dd', {}, MEMORY_NUMBERS.filter((n) => factorize(n)[0] === p).map((n) => h('span', {},
+      String(n), h('small', {}, `×${factorize(n).slice(1).join('×')}`))))));
 }
 
 const productList = () => h('dl', { class: 'products' }, productRows());
@@ -783,7 +799,11 @@ function levelSections(level) {
   if (isMemory(level)) return memorySections(book, title);
   return [
     statsSection(title('桁数ごと'), '桁数', digits.map((d) => [book.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, book.digits[d]])),
-    statsSection(title('「ある」の問題'), '見抜く素数', primes.map((p) => [String(p), book.yes[p]])),
+    statsSection(title('「ある」の問題'), '見抜く素数', [
+      ...primes.map((p) => [String(p), book.yes[p]]),
+      // 17, 19 は以前は基本だった
+      ...(LEVELS[level].old ?? []).filter((p) => book.yes[p].n).map((p) => [`${p}(以前の出題)`, book.yes[p]]),
+    ]),
     statsSection(title('「ない」の問題'), '種類', [
       ['素数', book.no.prime],
       // 以前は、選んでいない素数どうしの積も「ない」に出していた
