@@ -10,7 +10,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261218">
+  <!-- 更新したら v を変える。古いキャッシュのJSと新しいHTMLが混ざらないようにするため -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/math.js": "./js/math.js?v=20261218",
+      "./js/generator.js": "./js/generator.js?v=20261218",
+      "./js/storage.js": "./js/storage.js?v=20261218"
+    }
+  }
+  </script>
 </head>
 <body>
   <nav class="tabs" id="tabs" aria-label="メニュー">
@@ -214,6 +224,6 @@
   </main>
 
   <footer id="footer"><p>個人が作った非公式の練習サイトです。Panasonic とは関係ありません。</p></footer>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261218"></script>
 </body>
 </html>
