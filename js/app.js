@@ -92,6 +92,8 @@ function route() {
   const tab = TABS.includes(hash) ? hash : 'train';
   if (tab === 'train') renderSetup();
   if (tab === 'records') renderRecords();
+  // 間違えた数の印を最新にする
+  if (tab === 'tips') renderProducts();
   show(tab);
 }
 
@@ -397,7 +399,7 @@ function openTips() {
   if (session.level !== 'basic') {
     const where = isMemory(session.level) ? 'この中' : '選んだ素数の行';
     $('play-tips-note').textContent = `覚える${MEMORY_NUMBERS.length}個。${where}にあれば「ある」、なければ「ない」。${replaced ? '見ていた問題は、別の数に差し替わります。' : ''}`;
-    $('play-tips-body').replaceChildren(productList());
+    $('play-tips-body').replaceChildren(memoryList());
     $('play-tips').showModal();
     $('play-tips').scrollTop = 0;
     return;
@@ -742,18 +744,78 @@ function randomTry() {
   renderTry();
 }
 
-/** 覚える数を、最小の素因数ごとに並べる。4桁までなら、2〜13で割れない合成数はこれで全部。 */
-function productRows() {
-  return ADVANCED_PRIMES.map((p) => h('div', {},
-    h('dt', {}, String(p)),
-    h('dd', {}, MEMORY_NUMBERS.filter((n) => factorize(n)[0] === p).map((n) => h('span', {},
-      String(n), h('small', {}, `×${factorize(n).slice(1).join('×')}`))))));
+/* ---------- 覚える数の一覧 ---------- */
+
+const SUPERSCRIPT = { 2: '²', 3: '³' };
+
+/** 同じ素因数はまとめる。4913 → 17³、5491 → 17²×19 */
+function factorLabel(n) {
+  const counts = new Map();
+  for (const p of factorize(n)) counts.set(p, (counts.get(p) ?? 0) + 1);
+  return [...counts].map(([p, k]) => `${p}${SUPERSCRIPT[k] ?? ''}`).join('×');
 }
 
-const productList = () => h('dl', { class: 'products' }, productRows());
+/**
+ * 平方数の少し手前なら、その形を返す。p×q = m² − d²(m はまん中、d は半分の差)。
+ * d が3以下なら、近くの平方数から思い出せる。2021 = 43×47 → 45²−4
+ */
+function nearSquare(n) {
+  const factors = factorize(n);
+  if (factors.length !== 2 || factors[0] === factors[1]) return null;
+  const d = (factors[1] - factors[0]) / 2;
+  return d <= 3 ? `${(factors[0] + factors[1]) / 2}²−${d * d}` : null;
+}
+
+/** 数の順は、ゲームで見る形に合わせて桁と千の位で分ける。素因数ごとは、最小の素因数で分ける。 */
+function memoryGroups(order) {
+  if (order === 'factor') {
+    return ADVANCED_PRIMES.map((p) => [`${p}×…`, MEMORY_NUMBERS.filter((n) => factorize(n)[0] === p)]);
+  }
+  const bands = ['3桁', ...Array.from({ length: 9 }, (_, i) => `${i + 1}000台`)];
+  return bands.map((title, i) => [title, MEMORY_NUMBERS.filter((n) => (n < 1000 ? 0 : Math.floor(n / 1000)) === i)]);
+}
+
+let memoryOrder = 'number';
+
+/** 覚える数の一覧。暗記で間違えたことがある数には印を付ける。 */
+function memoryList() {
+  const box = h('div', { class: 'memory-list' });
+  const draw = () => {
+    const { memo } = getBook(state, 'memory');
+    const weak = (n) => memo[n].n > memo[n].ok;
+    const button = (order, label) => h('button', {
+      type: 'button', 'aria-pressed': String(memoryOrder === order),
+      onclick: () => {
+        memoryOrder = order;
+        draw();
+      },
+    }, label);
+    box.replaceChildren(
+      h('div', { class: 'switch', role: 'group', 'aria-label': '並べ方' },
+        button('number', '数の順'), button('factor', '素因数ごと')),
+      h('p', { class: 'legend' },
+        h('span', { class: 'power' }, '17³'), ' 同じ数の積　',
+        h('span', { class: 'near' }, '45²−4'), ' 平方数の少し手前　',
+        h('span', { class: 'weak-mark' }, '赤'), ' 暗記で間違えた数'),
+      ...memoryGroups(memoryOrder).map(([title, numbers]) => h('section', {},
+        h('h3', { class: 'group' }, title, h('small', {}, `${numbers.length}個`)),
+        h('ul', {}, numbers.map((n) => {
+          const label = factorLabel(n);
+          const hint = nearSquare(n);
+          const classes = [/[²³]/.test(label) && 'power', weak(n) && 'weak'].filter(Boolean).join(' ');
+          return h('li', classes ? { class: classes } : {},
+            h('b', {}, String(n)),
+            h('small', {}, label),
+            hint ? h('span', { class: 'near' }, hint) : null);
+        })))),
+    );
+  };
+  draw();
+  return box;
+}
 
 function renderProducts() {
-  $('products').replaceChildren(...productRows());
+  $('products').replaceChildren(memoryList());
 }
 
 /* ---------- 記録 ---------- */
