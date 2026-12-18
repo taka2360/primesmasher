@@ -92,3 +92,13 @@ test('壊れた保存データや使えないストレージでも起動する',
   assert.deepEqual(loadState(blocked), createState());
   assert.equal(saveState(blocked, createState()), false);
 });
+
+test('答え方を保存し、知らない値はボタンに戻す', () => {
+  assert.equal(createState().input, 'buttons');
+  const state = createState();
+  state.input = 'gesture';
+  const storage = fakeStorage();
+  saveState(storage, state);
+  assert.equal(loadState(storage).input, 'gesture');
+  assert.equal(loadState(fakeStorage(JSON.stringify({ input: 'voice' }))).input, 'buttons');
+});

@@ -1,12 +1,18 @@
 import { ADVANCED_PRIMES, BASIC_PRIMES, FLOW, PRIMES, checkDivisibility, factorize, getMethod } from './math.js';
 import { canGenerate, generateSet, getPools, replaceQuestion } from './generator.js';
 import {
-  CLEAR_LIMIT, CLEAR_SCORE, LEVELS, LIMITS, OLD_DIGITS, OLD_DRILL_PRIMES, coversLevel, createState,
+  CLEAR_LIMIT, CLEAR_SCORE, INPUTS, LEVELS, LIMITS, OLD_DIGITS, OLD_DRILL_PRIMES, coversLevel, createState,
   finishSet, getBook, loadState, recordAnswer, rememberNumber, saveState,
 } from './storage.js';
 
 const NEXT_GUARD_MS = 300;
 const READY_MS = 900;
+// これ以上指が動いたらスワイプ(ある)。動かずに離したらタップ(ない)。
+const SWIPE_PX = 32;
+const INPUT_TEXT = {
+  buttons: { name: 'ボタン', note: '「ない」「ある」のボタンで答えます。PCでは ← が「ない」、→ が「ある」。' },
+  gesture: { name: 'ジェスチャ', note: '数字の上で、素因数がなければタップ、あればどの方向でもスワイプ。PCではマウスでも同じように答えられます。' },
+};
 const TABS = ['train', 'tips', 'records'];
 const VIEWS = [...TABS, 'play', 'result'];
 const LEVEL_TEXT = {
@@ -138,7 +144,21 @@ const clearRule = (level) => `${LEVEL_TEXT[level].clear}、${CLEAR_LIMIT}秒設�
 
 function renderSetup() {
   renderLevels();
+  renderInputs();
   renderLevelSettings();
+}
+
+/** 答え方はレベルに関係なく、全体で1つ。 */
+function renderInputs() {
+  $('train-input').replaceChildren(...INPUTS.map((input) => choice(
+    { type: 'radio', name: 'input', value: input }, state.input === input, INPUT_TEXT[input].name,
+    () => {
+      state.input = input;
+      save();
+      $('train-input-note').textContent = INPUT_TEXT[input].note;
+    },
+  )));
+  $('train-input-note').textContent = INPUT_TEXT[state.input].note;
 }
 
 function renderLevelSettings() {
@@ -165,10 +185,11 @@ function questionTitle(level, primes) {
 function startSet(config, questions) {
   stopSession();
   session = {
-    ...config, questions, index: 0, results: [], phase: 'ready',
+    ...config, input: state.input, questions, index: 0, results: [], phase: 'ready',
     startedAt: 0, feedbackAt: 0, frame: 0, timeout: 0,
   };
   $('play-title').textContent = questionTitle(config.level, config.primes);
+  $('view-play').dataset.input = session.input;
   show('play');
   setPhase('ready');
   updateCount();
@@ -201,7 +222,10 @@ function setPhase(phase) {
   session.phase = phase;
   $('view-play').dataset.phase = phase;
   const answering = phase === 'ready' || phase === 'question';
-  $('answer-actions').hidden = !answering;
+  const gesture = session.input === 'gesture';
+  $('answer-actions').hidden = !answering || gesture;
+  $('gesture-guide').hidden = !answering || !gesture;
+  if (phase !== 'question') swipe = null;
   $('next-actions').hidden = answering;
   $('answer-no').disabled = phase !== 'question';
   $('answer-yes').disabled = phase !== 'question';
@@ -307,6 +331,37 @@ function pause() {
   updateCount();
   showWord('一時停止中');
   $('next').textContent = '再開する';
+}
+
+/* ---------- ジェスチャ ---------- */
+
+/** 押した位置。最初の1本の指だけを見る。 */
+let swipe = null;
+
+function onPointerDown(e) {
+  if (session?.input !== 'gesture' || session.phase !== 'question' || swipe) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  $('stage').setPointerCapture?.(e.pointerId);
+}
+
+function onPointerMove(e) {
+  if (swipe?.id !== e.pointerId) return;
+  // 指を離すのを待たず、動いた時点で「ある」と答える
+  if (Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) < SWIPE_PX) return;
+  swipe = null;
+  answer(true);
+}
+
+function onPointerUp(e) {
+  if (swipe?.id !== e.pointerId) return;
+  swipe = null;
+  answer(false);
+}
+
+function onPointerCancel(e) {
+  if (swipe?.id === e.pointerId) swipe = null;
 }
 
 /* ---------- 解説 ---------- */
@@ -718,6 +773,15 @@ $('tips-example').addEventListener('click', () => {
 $('answer-no').addEventListener('click', () => answer(false));
 $('answer-yes').addEventListener('click', () => answer(true));
 $('next').addEventListener('click', next);
+$('stage').addEventListener('pointerdown', onPointerDown);
+$('stage').addEventListener('pointermove', onPointerMove);
+$('stage').addEventListener('pointerup', onPointerUp);
+$('stage').addEventListener('pointercancel', onPointerCancel);
+$('stage').addEventListener('lostpointercapture', onPointerCancel);
+// 長押しのメニューや、スワイプでのスクロールを出さない
+$('stage').addEventListener('contextmenu', (e) => {
+  if (session?.input === 'gesture') e.preventDefault();
+});
 $('quit').addEventListener('click', route);
 $('back').addEventListener('click', route);
 $('again').addEventListener('click', startNew);

@@ -17,6 +17,8 @@ export const LEVELS = {
 export const LIMITS = [0, 10, 5, 3];
 export const CLEAR_LIMIT = 3;
 export const CLEAR_SCORE = 18;
+/** 答え方。buttons は「ある / ない」ボタン、gesture はタップ(ない)とスワイプ(ある)。 */
+export const INPUTS = ['buttons', 'gesture'];
 const RECENT_SIZE = 100;
 // 以前の「素数別」練習の対象。新しい記録は増えないが、残っている成績は表示する。
 export const OLD_DRILL_PRIMES = [3, 7, 11, 13, 17, 19];
@@ -43,6 +45,7 @@ export function createState() {
     ...createBook(LEVELS.basic),
     drill: tallies(OLD_DRILL_PRIMES),
     level: 'basic',
+    input: 'buttons',
     advanced: createBook(LEVELS.advanced),
   };
 }
@@ -81,6 +84,7 @@ export function restoreState(saved) {
   restoreTallies(state.drill, saved.drill);
   for (const level of Object.keys(LEVELS)) restoreBook(getBook(state, level), getBook(saved, level), LEVELS[level]);
   if (Object.hasOwn(LEVELS, saved.level)) state.level = saved.level;
+  if (INPUTS.includes(saved.input)) state.input = saved.input;
   return state;
 }
 

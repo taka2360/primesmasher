@@ -42,6 +42,8 @@
         <p class="hint" id="train-note"></p>
         <fieldset id="digits-field"><legend>桁数</legend><div class="choices" id="train-digits"></div></fieldset>
         <fieldset><legend>制限時間</legend><div class="choices" id="train-limit"></div></fieldset>
+        <fieldset><legend>答え方</legend><div class="choices choices-level" id="train-input"></div></fieldset>
+        <p class="hint" id="train-input-note"></p>
         <p class="hint" id="train-clear"></p>
         <div class="start">
           <p class="error" id="train-error" role="status"></p>
@@ -182,6 +184,10 @@
       <div class="actions" id="answer-actions">
         <button class="btn btn-answer" type="button" id="answer-no">ない</button>
         <button class="btn btn-answer" type="button" id="answer-yes">ある</button>
+      </div>
+      <div class="gesture-guide" id="gesture-guide" aria-hidden="true" hidden>
+        <p><b>タップ</b><span>ない</span></p>
+        <p><b>スワイプ</b><span>ある</span></p>
       </div>
       <div class="actions" id="next-actions" hidden>
         <button class="btn btn-primary btn-answer" type="button" id="next"></button>

@@ -140,6 +140,22 @@ body.playing { padding-bottom: 0; }
 .btn-primary.btn-answer:focus-visible { outline-color: var(--on-signal); }
 #next-actions { position: sticky; bottom: 0; }
 
+/* ジェスチャ: 数字の面全体が回答の場所になる。ボタンの代わりに操作の案内を置く */
+[data-input="gesture"] .stage {
+  touch-action: none; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.gesture-guide {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
+  padding-bottom: env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none;
+}
+.gesture-guide p {
+  display: flex; align-items: baseline; justify-content: center; gap: 10px;
+  padding-block: 18px; background: var(--surface-hi); color: var(--text-dim); font-size: 0.9375rem;
+}
+.gesture-guide b { color: var(--text); font-size: 1.25rem; }
+[data-phase="ready"] .gesture-guide { opacity: 0.5; }
+
 /* 答え合わせ */
 #feedback:not(:empty) { flex: 1; padding-bottom: 32px; }
 #feedback > :not(.verdict) { width: 100%; max-width: 40rem; margin-inline: auto; padding-inline: var(--pad); }
