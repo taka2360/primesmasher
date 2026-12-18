@@ -1,4 +1,4 @@
-import { factorize } from './math.js';
+import { MEMORY_NUMBERS, factorize } from './math.js';
 
 export const SET_SIZE = 20;
 /** ゲームに出る合成数は、素因数がすべて100未満とみなす。 */
@@ -146,4 +146,60 @@ export function replaceQuestion({
     if (n !== null) return { n, answer: question.answer, group: question.answer ? Number(group) : group };
   }
   return question;
+}
+
+/* ---------- 暗記 ---------- */
+
+const digitsOf = (n) => String(n).length;
+const memoryPrimeCache = new Map();
+
+/** 暗記の「ない」に使う素数。「ある」と見た目で区別できないよう、最小の積 529 以上で桁をそろえる。 */
+function memoryPrimes(digits) {
+  if (!memoryPrimeCache.has(digits)) {
+    const from = Math.max(MEMORY_NUMBERS[0], 10 ** (digits - 1));
+    const primes = [];
+    for (let n = from; n < 10 ** digits; n++) if (factorize(n).length === 1) primes.push(n);
+    memoryPrimeCache.set(digits, primes);
+  }
+  return memoryPrimeCache.get(digits);
+}
+
+const memoryQuestion = (n) => ({ n, answer: true, group: factorize(n)[0] });
+
+/** 重みつきで1つ選ぶ。直近に出た数はなるべく避ける。 */
+function takeWeighted(pool, used, recent, weightOf, rng) {
+  const unused = pool.filter((n) => !used.has(n));
+  if (!unused.length) return null;
+  const fresh = unused.filter((n) => !recent.includes(n));
+  const n = pickWeighted(fresh.length ? fresh : unused, weightOf, rng);
+  used.add(n);
+  return n;
+}
+
+/**
+ * 暗記モード: 「ある」は153個から、間違えた数・まだ出ていない数ほど多く出す。
+ * 「ない」は「ある」と同じ桁の素数を同じ数だけ出し、桁数で答えがわからないようにする。
+ * stats は数ごとの成績。
+ */
+export function generateMemorySet({ stats = {}, recent = [], rng = Math.random } = {}) {
+  const used = new Set();
+  const weightOf = (n) => weaknessWeight(stats[n]);
+  const questions = [];
+  for (let i = 0; i < HALF; i++) {
+    const n = takeWeighted(MEMORY_NUMBERS, used, recent, weightOf, rng);
+    questions.push(memoryQuestion(n));
+    const prime = takeWeighted(memoryPrimes(digitsOf(n)), used, recent, () => 1, rng);
+    questions.push({ n: prime, answer: false, group: 'prime' });
+  }
+  return shuffle(questions, rng);
+}
+
+/** 暗記モードで中断した問題の代わり。答えと桁数が同じで、セット内にない数。 */
+export function replaceMemoryQuestion({ question, questions, recent = [], rng = Math.random }) {
+  const used = new Set(questions.map((q) => q.n));
+  const digits = digitsOf(question.n);
+  const pool = question.answer ? MEMORY_NUMBERS.filter((n) => digitsOf(n) === digits) : memoryPrimes(digits);
+  const n = takeWeighted(pool, used, recent, () => 1, rng);
+  if (n === null) return question;
+  return question.answer ? memoryQuestion(n) : { n, answer: false, group: 'prime' };
 }

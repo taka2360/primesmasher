@@ -6,6 +6,13 @@ export const PRIMES = [...BASIC_PRIMES, ...BONUS_PRIMES];
 export const ADVANCED_PRIMES = [23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
 
 /**
+ * 暗記モードで覚える数。23〜97どうしの積で、4桁までの数のうち2〜19で割れない合成数はこれで全部(153個)。
+ */
+export const MEMORY_NUMBERS = ADVANCED_PRIMES
+  .flatMap((p) => ADVANCED_PRIMES.filter((q) => q >= p).map((q) => p * q))
+  .sort((a, b) => a - b);
+
+/**
  * 3秒で見る順番。同じ引き算を使い回せる 7, 11, 13 は1回で調べる。
  * 4桁までの「ある」の約9割は、最初の2組(2, 5 と 3)で決まる。
  */

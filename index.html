@@ -10,14 +10,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261218">
+  <link rel="stylesheet" href="style.css?v=20261218b">
   <!-- 更新したら v を変える。古いキャッシュのJSと新しいHTMLが混ざらないようにするため -->
   <script type="importmap">
   {
     "imports": {
-      "./js/math.js": "./js/math.js?v=20261218",
-      "./js/generator.js": "./js/generator.js?v=20261218",
-      "./js/storage.js": "./js/storage.js?v=20261218"
+      "./js/math.js": "./js/math.js?v=20261218b",
+      "./js/generator.js": "./js/generator.js?v=20261218b",
+      "./js/storage.js": "./js/storage.js?v=20261218b"
     }
   }
   </script>
@@ -40,7 +40,7 @@
       </div>
       <form id="train-form">
         <fieldset><legend>レベル</legend><div class="choices choices-level" id="train-level"></div></fieldset>
-        <fieldset>
+        <fieldset id="primes-field">
           <legend>素数</legend>
           <div class="presets">
             <button class="btn-text" type="button" id="preset-level"></button>
@@ -168,7 +168,7 @@
         </ul>
 
         <h2>覚えてしまう153個</h2>
-        <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は153個だけです。よく間違える数から覚えるのが近道です。</p>
+        <p>素因数が100未満なら、4桁までの数で2〜19で割れない合成数は153個だけです。よく間違える数から覚えるのが近道です。練習のレベルを「暗記」にすると、この153個だけを出題します。</p>
         <details>
           <summary>一覧を見る</summary>
           <dl class="products" id="products"></dl>
@@ -224,6 +224,6 @@
   </main>
 
   <footer id="footer"><p>個人が作った非公式の練習サイトです。Panasonic とは関係ありません。</p></footer>
-  <script type="module" src="js/app.js?v=20261218"></script>
+  <script type="module" src="js/app.js?v=20261218b"></script>
 </body>
 </html>

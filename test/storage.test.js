@@ -102,3 +102,21 @@ test('答え方を保存し、知らない値はボタンに戻す', () => {
   assert.equal(loadState(storage).input, 'gesture');
   assert.equal(loadState(fakeStorage(JSON.stringify({ input: 'voice' }))).input, 'buttons');
 });
+
+test('暗記の成績は数ごとにも残し、ほかのレベルと分ける', () => {
+  const state = createState();
+  recordAnswer(state.memory, { n: 2021, digits: 4, answer: true, group: 43, correct: false, ms: 1200 });
+  recordAnswer(state.memory, { n: 2027, digits: 4, answer: false, group: 'prime', correct: true, ms: 800 });
+  assert.deepEqual(state.memory.memo[2021], { n: 1, ok: 0, timed: 1, ms: 1200 });
+  assert.equal(state.memory.memo[2027], undefined);
+  assert.equal(state.memory.digits[4].n, 2);
+  assert.equal(state.advanced.digits[4].n, 0);
+  assert.equal(finishSet(state, { ...result, level: 'memory', primes: ADVANCED_PRIMES }), true);
+  assert.equal(state.memory.cleared[4], true);
+  state.level = 'memory';
+  const storage = fakeStorage();
+  saveState(storage, state);
+  assert.deepEqual(loadState(storage), state);
+  // 暗記がなかったころの保存データでも読める
+  assert.equal(loadState(fakeStorage(JSON.stringify({ level: 'advanced' }))).memory.memo[2021].n, 0);
+});

@@ -1,4 +1,4 @@
-import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES } from './math.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, MEMORY_NUMBERS, PRIMES } from './math.js';
 import { SET_SIZE } from './generator.js';
 
 export const STORAGE_KEY = 'primesmash-trainer:v1';
@@ -7,10 +7,14 @@ export const OLD_DIGITS = 5;
 /**
  * primes は選べる素数、clear はクリアに必要な素数、skip は倍数を出さない素数。
  * ゲームの上限は9999。上級の3桁は候補が9個しかないので、4桁だけにする。
+ * 暗記は3桁と4桁を混ぜて出すが、記録は4桁の欄にまとめる。
  */
 export const LEVELS = {
   basic: { digits: [2, 3, 4], primes: PRIMES, clear: BASIC_PRIMES, skip: [], settings: { digits: 2, limit: 10 } },
   advanced: {
+    digits: [4], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
+  },
+  memory: {
     digits: [4], primes: ADVANCED_PRIMES, clear: ADVANCED_PRIMES, skip: BASIC_PRIMES, settings: { digits: 4, limit: 0 },
   },
 };
@@ -47,10 +51,12 @@ export function createState() {
     level: 'basic',
     input: 'buttons',
     advanced: createBook(LEVELS.advanced),
+    // memo は暗記で覚える153個それぞれの成績
+    memory: { ...createBook(LEVELS.memory), memo: tallies(MEMORY_NUMBERS) },
   };
 }
 
-export const getBook = (state, level) => (level === 'advanced' ? state.advanced : state);
+export const getBook = (state, level) => (level === 'basic' ? state : state[level]);
 
 const isCount = (x) => Number.isInteger(x) && x >= 0;
 
@@ -64,7 +70,7 @@ function restoreTallies(target, saved) {
 }
 
 function restoreBook(book, saved, { digits, primes }) {
-  for (const group of ['digits', 'yes', 'no']) restoreTallies(book[group], saved?.[group]);
+  for (const group of ['digits', 'yes', 'no', 'memo']) if (book[group]) restoreTallies(book[group], saved?.[group]);
   for (const d of [...digits, OLD_DIGITS]) {
     book.cleared[d] = saved?.cleared?.[d] === true;
     const recent = saved?.recent?.[d];
@@ -113,9 +119,11 @@ export function rememberNumber(book, digits, n) {
 /**
  * group は「ある」なら選んだ素数のうち最小の約数、「ない」なら 'prime' か 'rough'。
  * ms は回答時間。時間切れは null で、平均時間には含めない。
+ * 暗記では、出た数 n ごとの成績も残す。
  */
-export function recordAnswer(book, { digits, answer, group, correct, ms }) {
-  for (const t of [book.digits[digits], (answer ? book.yes : book.no)[group]]) {
+export function recordAnswer(book, { n, digits, answer, group, correct, ms }) {
+  const memo = answer ? book.memo?.[n] : undefined;
+  for (const t of [book.digits[digits], (answer ? book.yes : book.no)[group], memo].filter(Boolean)) {
     t.n += 1;
     if (correct) t.ok += 1;
     if (ms !== null) {

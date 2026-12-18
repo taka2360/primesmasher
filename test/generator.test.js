@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADVANCED_PRIMES, BASIC_PRIMES, PRIMES, factorize } from '../js/math.js';
-import { MAX_FACTOR, canGenerate, generateSet, getPools, replaceQuestion, weaknessWeight } from '../js/generator.js';
+import { ADVANCED_PRIMES, BASIC_PRIMES, MEMORY_NUMBERS, PRIMES, factorize } from '../js/math.js';
+import {
+  MAX_FACTOR, canGenerate, generateMemorySet, generateSet, getPools, replaceMemoryQuestion, replaceQuestion, weaknessWeight,
+} from '../js/generator.js';
 
 function seeded(seed) {
   let s = seed;
@@ -142,4 +144,44 @@ test('4桁までで2〜19で割れない合成数は、23〜97どうしの積153
   const found = [3, 4].flatMap((d) => getPools(d, BASIC_PRIMES).rough);
   assert.equal(products.length, 153);
   assert.deepEqual(products.sort((a, b) => a - b), found);
+});
+
+test('暗記は153個と同じ桁の素数を10問ずつ出し、苦手な数を多く出す', () => {
+  const rng = seeded(11);
+  let recent = [];
+  for (let i = 0; i < 100; i++) {
+    const set = generateMemorySet({ recent, rng });
+    assert.equal(new Set(set.map((q) => q.n)).size, 20);
+    const yes = set.filter((q) => q.answer);
+    const no = set.filter((q) => !q.answer);
+    assert.equal(yes.length, 10);
+    for (const q of yes) {
+      assert.ok(MEMORY_NUMBERS.includes(q.n));
+      assert.equal(q.group, factorize(q.n)[0]);
+    }
+    for (const q of no) assert.ok(factorize(q.n).length === 1 && q.n >= 529 && q.n <= 9999 && q.group === 'prime');
+    // 桁数だけで答えがわからない
+    const digitsOf = (qs) => qs.map((q) => String(q.n).length).sort().join();
+    assert.equal(digitsOf(yes), digitsOf(no));
+    assert.ok(set.every((q) => !recent.includes(q.n)));
+    recent = push(recent, set);
+  }
+  // 9409 だけを何度も間違えていると、記録がないときの2倍以上出る
+  const stats = { 9409: { n: 1000, ok: 0 } };
+  for (const n of MEMORY_NUMBERS) if (n !== 9409) stats[n] = { n: 1000, ok: 1000 };
+  const count = (options) => Array.from({ length: 400 }, () => generateMemorySet({ ...options, rng }))
+    .filter((set) => set.some((q) => q.n === 9409)).length;
+  const [weak, plain] = [count({ stats }), count({})];
+  assert.ok(weak > plain * 2, `${weak} / ${plain}`);
+});
+
+test('暗記の差し替えは答えと桁数が同じで、セット内と重複しない', () => {
+  const questions = generateMemorySet({ rng: seeded(12) });
+  for (const question of questions) {
+    const next = replaceMemoryQuestion({ question, questions, rng: seeded(13) });
+    assert.ok(!questions.some((q) => q.n === next.n));
+    assert.equal(next.answer, question.answer);
+    assert.equal(String(next.n).length, String(question.n).length);
+    assert.equal(next.answer, MEMORY_NUMBERS.includes(next.n));
+  }
 });

@@ -1,5 +1,9 @@
-import { ADVANCED_PRIMES, BASIC_PRIMES, FLOW, PRIMES, checkDivisibility, factorize, getMethod } from './math.js';
-import { canGenerate, generateSet, getPools, replaceQuestion } from './generator.js';
+import {
+  ADVANCED_PRIMES, BASIC_PRIMES, FLOW, MEMORY_NUMBERS, PRIMES, checkDivisibility, factorize, getMethod,
+} from './math.js';
+import {
+  canGenerate, generateMemorySet, generateSet, getPools, replaceMemoryQuestion, replaceQuestion,
+} from './generator.js';
 import {
   CLEAR_LIMIT, CLEAR_SCORE, INPUTS, LEVELS, LIMITS, OLD_DIGITS, OLD_DRILL_PRIMES, coversLevel, createState,
   finishSet, getBook, loadState, recordAnswer, rememberNumber, saveState,
@@ -29,7 +33,14 @@ const LEVEL_TEXT = {
     note: '2〜19で割れる数は出ません。「ない」は必ず素数です。',
     clear: '23〜97を全部選び',
   },
+  memory: {
+    name: '暗記', range: `${MEMORY_NUMBERS.length}個`,
+    title: '23〜97の素因数はある?',
+    note: `4桁までで2〜19で割れない合成数は、23〜97どうしの積${MEMORY_NUMBERS.length}個だけです。「ある」はこの${MEMORY_NUMBERS.length}個から、「ない」は同じ桁の素数から出ます。間違えた数、まだ出ていない数ほど多く出ます。`,
+    clear: '暗記で',
+  },
 };
+const isMemory = (level) => level === 'memory';
 
 const $ = (id) => document.getElementById(id);
 
@@ -134,7 +145,8 @@ function applyPreset(primes) {
 function updateStart() {
   const { digits, primes } = currentBook().settings;
   let error = '';
-  if (!primes.length) error = '素数を1つ以上選んでください。';
+  if (isMemory(state.level)) error = '';
+  else if (!primes.length) error = '素数を1つ以上選んでください。';
   else if (!canGenerate(digits, primes, LEVELS[state.level].skip)) error = `${digits}桁では出せる数が足りません。素数を増やすか、桁数を変えてください。`;
   $('train-error').textContent = error;
   $('start').disabled = error !== '';
@@ -162,7 +174,9 @@ function renderInputs() {
 }
 
 function renderLevelSettings() {
-  const { preset, note } = LEVEL_TEXT[state.level];
+  const { preset = '', note } = LEVEL_TEXT[state.level];
+  // 暗記は出す数が決まっているので、素数を選ばない
+  $('primes-field').hidden = isMemory(state.level);
   $('preset-level').textContent = preset;
   $('train-note').textContent = note;
   $('train-clear').textContent = clearRule(state.level);
@@ -200,7 +214,14 @@ function startSet(config, questions) {
 function startNew() {
   const { level } = state;
   const { skip } = LEVELS[level];
-  const { settings: { digits, limit, primes }, yes, recent } = currentBook();
+  const { settings: { digits, limit, primes }, yes, recent, memo } = currentBook();
+  if (isMemory(level)) {
+    startSet(
+      { retry: false, level, digits, limit, primes: [...LEVELS[level].clear] },
+      generateMemorySet({ stats: memo, recent: recent[digits] }),
+    );
+    return;
+  }
   if (!canGenerate(digits, primes, skip)) return;
   startSet(
     { retry: false, level, digits, limit, primes: [...primes] },
@@ -292,7 +313,7 @@ function answer(choice) {
   session.results.push({ ...question, correct, ms });
   if (!session.retry) {
     recordAnswer(getBook(state, session.level), {
-      digits: session.digits, answer: question.answer, group: question.group, correct, ms,
+      n: question.n, digits: session.digits, answer: question.answer, group: question.group, correct, ms,
     });
     save();
   }
@@ -322,9 +343,11 @@ function pause() {
   stopTimers();
   if (session.phase === 'question' && !session.retry) {
     const { level, index, questions, digits, primes } = session;
-    questions[index] = replaceQuestion({
+    const { recent } = getBook(state, level);
+    if (isMemory(level)) questions[index] = replaceMemoryQuestion({ question: questions[index], questions, recent: recent[digits] });
+    else questions[index] = replaceQuestion({
       question: questions[index], questions, digits, primes,
-      skip: LEVELS[level].skip, recent: getBook(state, level).recent[digits],
+      skip: LEVELS[level].skip, recent: recent[digits],
     });
   }
   setPhase('paused');
@@ -371,6 +394,13 @@ function openTips() {
   if (!session) return;
   const replaced = session.phase === 'question' && !session.retry;
   pause();
+  if (isMemory(session.level)) {
+    $('play-tips-note').textContent = `覚える${MEMORY_NUMBERS.length}個。この中にあれば「ある」、なければ「ない」。${replaced ? '見ていた問題は、別の数に差し替わります。' : ''}`;
+    $('play-tips-body').replaceChildren(productList());
+    $('play-tips').showModal();
+    $('play-tips').scrollTop = 0;
+    return;
+  }
   const order = FLOW.flat();
   const primes = [...session.primes].sort((a, b) => {
     const [i, j] = [order.indexOf(a), order.indexOf(b)];
@@ -477,7 +507,7 @@ function renderFeedback({ n }, correct, timedOut, ms) {
     h('p', { class: 'factors' }, factorText(n)),
     h('p', {}, verdictText(n, primes)),
     // 上級は順番に見るには素数が多すぎるので、割れる素数だけを説明する
-    renderTrail(n, level === 'advanced' && hit ? [hit] : primes),
+    renderTrail(n, level !== 'basic' && hit ? [hit] : primes),
   );
 }
 
@@ -485,7 +515,7 @@ function renderFeedback({ n }, correct, timedOut, ms) {
 
 function clearMessage({ level, retry, digits, limit, primes }, correct, clear) {
   if (retry) return null;
-  if (clear) return `${LEVEL_TEXT[level].name}の${digits}桁をクリアしました。`;
+  if (clear) return isMemory(level) ? '暗記をクリアしました。' : `${LEVEL_TEXT[level].name}の${digits}桁をクリアしました。`;
   if (limit === CLEAR_LIMIT && coversLevel(level, primes)) return `クリアまで、あと${CLEAR_SCORE - correct}問です。`;
   return clearRule(level);
 }
@@ -697,11 +727,17 @@ function randomTry() {
 }
 
 /** 23〜97どうしの積。4桁までなら、2〜19で割れない合成数はこれで全部。 */
-function renderProducts() {
-  $('products').replaceChildren(...ADVANCED_PRIMES.map((p) => h('div', {},
+function productRows() {
+  return ADVANCED_PRIMES.map((p) => h('div', {},
     h('dt', {}, String(p)),
     h('dd', {}, ADVANCED_PRIMES.filter((q) => q >= p).map((q) => h('span', {},
-      String(p * q), h('small', {}, `×${q}`)))))));
+      String(p * q), h('small', {}, `×${q}`))))));
+}
+
+const productList = () => h('dl', { class: 'products' }, productRows());
+
+function renderProducts() {
+  $('products').replaceChildren(...productRows());
 }
 
 /* ---------- 記録 ---------- */
@@ -744,6 +780,7 @@ function levelSections(level) {
   const digits = [...LEVELS[level].digits, OLD_DIGITS].filter((d) => d !== OLD_DIGITS || book.digits[d].n);
   if (!digits.some((d) => book.digits[d].n)) return [];
   const title = (text) => `${LEVEL_TEXT[level].name}: ${text}`;
+  if (isMemory(level)) return memorySections(book, title);
   return [
     statsSection(title('桁数ごと'), '桁数', digits.map((d) => [book.cleared[d] ? `${d}桁(クリア)` : `${d}桁`, book.digits[d]])),
     statsSection(title('「ある」の問題'), '見抜く素数', primes.map((p) => [String(p), book.yes[p]])),
@@ -752,6 +789,27 @@ function levelSections(level) {
       // 以前は、選んでいない素数どうしの積も「ない」に出していた
       ...(book.no.rough.n ? [['合成数(以前の出題)', book.no.rough]] : []),
     ]),
+  ];
+}
+
+/** 暗記は全体の成績と、覚えた数・苦手な数を出す。 */
+function memorySections(book, title) {
+  const all = book.cleared[4] ? `${MEMORY_NUMBERS.length}個(クリア)` : `${MEMORY_NUMBERS.length}個`;
+  // number は数そのもの、n は出た回数
+  const memo = MEMORY_NUMBERS.map((number) => ({ number, ...book.memo[number] }));
+  const known = memo.filter((t) => t.ok > 0).length;
+  const missRate = (t) => (t.n - t.ok) / t.n;
+  const weak = memo.filter((t) => t.n > t.ok)
+    .sort((x, y) => missRate(y) - missRate(x) || y.n - x.n || x.number - y.number)
+    .slice(0, 10);
+  return [
+    statsSection(title('全体'), '範囲', [[all, book.digits[4]], ['「ない」(素数)', book.no.prime]]),
+    h('section', {},
+      h('h2', {}, title('覚えた数')),
+      h('p', {}, `正解したことがある数: ${known} / ${MEMORY_NUMBERS.length}`),
+      weak.length ? h('h3', {}, 'よく間違える数') : null,
+      weak.length ? h('ul', { class: 'misses' }, weak.map((t) => h('li', {},
+        h('div', {}, factorText(t.number)), h('span', {}, `正解 ${t.ok} / ${t.n}`)))) : null),
   ];
 }
 
