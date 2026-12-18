@@ -121,9 +121,11 @@ body.playing { padding-bottom: 0; }
 .playing main { max-width: none; padding: 0; }
 .play { display: flex; flex-direction: column; min-height: 100dvh; }
 .play-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding-inline: var(--pad) 12px; }
-.play-bar > div { display: flex; align-items: baseline; gap: 12px; }
+.play-bar > div:first-child { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .play-bar h1 { font-size: 0.9375rem; }
-#play-count { color: var(--text-dim); font: 700 1.25rem/1 var(--font-num); }
+.play-menu { display: flex; flex-shrink: 0; }
+.play-menu .btn-text { white-space: nowrap; }
+#play-count { white-space: nowrap; color: var(--text-dim); font: 700 1.25rem/1 var(--font-num); }
 .stage { position: relative; flex: 1; display: grid; overflow: hidden; background: var(--surface); }
 .number, .fill { display: grid; place-items: center; font: 800 var(--num-play)/1 var(--font-num); }
 .fill { position: absolute; inset: 0; background: var(--signal); color: var(--on-signal); }
@@ -140,21 +142,24 @@ body.playing { padding-bottom: 0; }
 .btn-primary.btn-answer:focus-visible { outline-color: var(--on-signal); }
 #next-actions { position: sticky; bottom: 0; }
 
-/* ジェスチャ: 数字の面全体が回答の場所になる。ボタンの代わりに操作の案内を置く */
+/* ジェスチャ: 数字の面全体が回答の場所になる。ボタンも案内も置かない */
 [data-input="gesture"] .stage {
   touch-action: none; cursor: pointer;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.gesture-guide {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
-  padding-bottom: env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none;
+
+/* 練習中の見抜き方。開くと一時停止する */
+.play-tips {
+  width: min(100% - 24px, 40rem); max-height: min(100dvh - 48px, 48rem); padding: 0 var(--pad) 24px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text);
 }
-.gesture-guide p {
-  display: flex; align-items: baseline; justify-content: center; gap: 10px;
-  padding-block: 18px; background: var(--surface-hi); color: var(--text-dim); font-size: 0.9375rem;
+.play-tips::backdrop { background: oklch(0% 0 0 / 0.6); }
+.play-tips > header {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  margin-inline: calc(-1 * var(--pad)); padding: 8px 12px 8px var(--pad); background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.gesture-guide b { color: var(--text); font-size: 1.25rem; }
-[data-phase="ready"] .gesture-guide { opacity: 0.5; }
+.play-tips h2 { margin: 0; }
+.play-tips h3 { margin: 24px 0 0; font: 800 2rem/1 var(--font-num); }
 
 /* 答え合わせ */
 #feedback:not(:empty) { flex: 1; padding-bottom: 32px; }
@@ -308,6 +313,7 @@ tbody th { font-weight: 700; }
   #answer-no { grid-area: 2 / 1; }
   #answer-yes { grid-area: 2 / 3; }
   .stage { grid-area: 2 / 2; }
+  [data-input="gesture"] .stage { grid-column: 1 / -1; }
   .btn-answer { padding-inline: 8px; font-size: 2.25rem; white-space: nowrap; }
   #next { font-size: min(2.25rem, 3.2vw); }
   [data-phase="paused"] .stage { grid-column: 1 / 3; }

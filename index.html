@@ -174,7 +174,10 @@
     <section id="view-play" class="view play" hidden aria-labelledby="play-title">
       <header class="play-bar">
         <div><h1 id="play-title"></h1><span id="play-count"></span></div>
-        <button class="btn-text" type="button" id="quit">やめる</button>
+        <div class="play-menu">
+          <button class="btn-text" type="button" id="open-tips" aria-haspopup="dialog">見抜き方</button>
+          <button class="btn-text" type="button" id="quit">やめる</button>
+        </div>
       </header>
       <div class="stage" id="stage">
         <p class="number" id="number" tabindex="-1"></p>
@@ -185,14 +188,19 @@
         <button class="btn btn-answer" type="button" id="answer-no">ない</button>
         <button class="btn btn-answer" type="button" id="answer-yes">ある</button>
       </div>
-      <div class="gesture-guide" id="gesture-guide" aria-hidden="true" hidden>
-        <p><b>タップ</b><span>ない</span></p>
-        <p><b>スワイプ</b><span>ある</span></p>
-      </div>
       <div class="actions" id="next-actions" hidden>
         <button class="btn btn-primary btn-answer" type="button" id="next"></button>
       </div>
     </section>
+
+    <dialog class="play-tips" id="play-tips" aria-labelledby="play-tips-title">
+      <header>
+        <h2 id="play-tips-title">見抜き方</h2>
+        <button class="btn-text" type="button" id="close-tips">閉じる</button>
+      </header>
+      <p class="hint" id="play-tips-note"></p>
+      <div id="play-tips-body"></div>
+    </dialog>
 
     <section id="view-result" class="view" hidden>
       <h1 id="result-title" tabindex="-1"></h1>

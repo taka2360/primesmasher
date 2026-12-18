@@ -215,6 +215,7 @@ function stopTimers() {
 
 function stopSession() {
   if (session) stopTimers();
+  if ($('play-tips').open) $('play-tips').close();
   session = null;
 }
 
@@ -224,7 +225,6 @@ function setPhase(phase) {
   const answering = phase === 'ready' || phase === 'question';
   const gesture = session.input === 'gesture';
   $('answer-actions').hidden = !answering || gesture;
-  $('gesture-guide').hidden = !answering || !gesture;
   if (phase !== 'question') swipe = null;
   $('next-actions').hidden = answering;
   $('answer-no').disabled = phase !== 'question';
@@ -362,6 +362,27 @@ function onPointerUp(e) {
 
 function onPointerCancel(e) {
   if (swipe?.id === e.pointerId) swipe = null;
+}
+
+/* ---------- 練習中の見抜き方 ---------- */
+
+/** 選んだ素数の見抜き方を、見る順番に並べる。開いている間は一時停止する。 */
+function openTips() {
+  if (!session) return;
+  const replaced = session.phase === 'question' && !session.retry;
+  pause();
+  const order = FLOW.flat();
+  const primes = [...session.primes].sort((a, b) => {
+    const [i, j] = [order.indexOf(a), order.indexOf(b)];
+    return (i < 0 ? Infinity : i) - (j < 0 ? Infinity : j) || a - b;
+  });
+  $('play-tips-note').textContent = `上から順に調べ、割れたらすぐ「ある」。${replaced ? '見ていた問題は、別の数に差し替わります。' : ''}`;
+  $('play-tips-body').replaceChildren(...primes.map((p) => h('section', {},
+    h('h3', {}, String(p)),
+    h('dl', { class: 'method' }, methodRows(p).map(([when, what]) => h('div', {},
+      h('dt', {}, when), h('dd', {}, what)))))));
+  $('play-tips').showModal();
+  $('play-tips').scrollTop = 0;
 }
 
 /* ---------- 解説 ---------- */
@@ -782,6 +803,8 @@ $('stage').addEventListener('lostpointercapture', onPointerCancel);
 $('stage').addEventListener('contextmenu', (e) => {
   if (session?.input === 'gesture') e.preventDefault();
 });
+$('open-tips').addEventListener('click', openTips);
+$('close-tips').addEventListener('click', () => $('play-tips').close());
 $('quit').addEventListener('click', route);
 $('back').addEventListener('click', route);
 $('again').addEventListener('click', startNew);
